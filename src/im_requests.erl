@@ -55,12 +55,20 @@ list_for_user(Handle, Direction, Status) ->
 maybe_create_request(FromUser, ToUser) ->
     #{user_id := FromUserId} = FromUser,
     #{user_id := ToUserId} = ToUser,
+    #{handle := FromHandle} = FromUser,
+    #{handle := ToHandle} = ToUser,
     case FromUserId =:= ToUserId of
-        true -> {error, invalid_target};
+        true ->
+            {error, invalid_target};
         false ->
-            case im_conversations:get_between(FromUserId, ToUserId) of
-                {ok, _} -> {error, already_contacts};
-                {error, not_found} -> create_pending_or_auto_accept(FromUserId, ToUserId)
+            case im_blocks:is_blocked_between(FromUserId, ToUserId) of
+                true ->
+                    {error, blocked};
+                false ->
+                    case im_conversations:get_between(FromHandle, ToHandle) of
+                        {ok, _} -> {error, already_contacts};
+                        {error, not_found} -> create_pending_or_auto_accept(FromUserId, ToUserId)
+                    end
             end
     end.
 
@@ -100,10 +108,32 @@ handle_existing_requests(Existing, FromUserId, ToUserId, _) ->
 accept_request_tx(#contact_request{} = Request) ->
     Updated = Request#contact_request{status = accepted, updated_at = now_ms()},
     mnesia:write(Updated),
-    {ok, Conv} = im_conversations:ensure_for_pair(Request#contact_request.from_user_id,
-                                                   Request#contact_request.to_user_id),
-    #{conversation_id := ConversationId} = Conv,
-    #{request_id => Request#contact_request.id, status => accepted, conversation_id => ConversationId}.
+    FromUserId = Request#contact_request.from_user_id,
+    ToUserId = Request#contact_request.to_user_id,
+    {ok, #{handle := FromHandle}} = user_by_id_tx(FromUserId),
+    {ok, #{handle := ToHandle}} = user_by_id_tx(ToUserId),
+    ConversationKey = im_conversations:key_for(FromHandle, ToHandle),
+    {ok, _} = ensure_conversation_tx(ConversationKey, FromUserId, ToUserId),
+    #{request_id => Request#contact_request.id, status => accepted, conversation_key => ConversationKey}.
+
+ensure_conversation_tx(Key, FromUserId, ToUserId) ->
+    case mnesia:read(conversation, Key, write) of
+        [#conversation{}] ->
+            {ok, Key};
+        [] ->
+            {HandleA, HandleB} = Key,
+            {A, B} = sort_user_ids(FromUserId, ToUserId),
+            Conversation = #conversation{
+                key = Key,
+                user_a_id = A,
+                user_b_id = B,
+                user_a_handle = HandleA,
+                user_b_handle = HandleB,
+                created_at = now_ms()
+            },
+            mnesia:write(Conversation),
+            {ok, Key}
+    end.
 
 apply_action(Request, accept) ->
     accept_request_tx(Request);
@@ -138,6 +168,17 @@ include_request(#contact_request{from_user_id = FromId, to_user_id = ToId, statu
 
 pair_key(A, B) when A =< B -> {A, B};
 pair_key(A, B) -> {B, A}.
+
+sort_user_ids(A, B) when A =< B -> {A, B};
+sort_user_ids(A, B) -> {B, A}.
+
+user_by_id_tx(UserId) ->
+    case mnesia:read(user, UserId, read) of
+        [#user{id = Id, handle = Handle, full_name = FullName, created_at = CreatedAt}] ->
+            {ok, #{user_id => Id, handle => Handle, full_name => FullName, created_at => CreatedAt}};
+        [] ->
+            {error, user_not_found}
+    end.
 
 request_to_map(#contact_request{id = Id, from_user_id = FromUserId, to_user_id = ToUserId,
                                 status = Status, created_at = CreatedAt, updated_at = UpdatedAt}) ->
