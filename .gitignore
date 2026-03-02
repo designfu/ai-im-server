@@ -1,0 +1,6 @@
+_build/
+Mnesia*/
+erl_crash.dump
+
+ebin/
+rebar.lock

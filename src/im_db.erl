@@ -1,0 +1,45 @@
+-module(im_db).
+
+-export([setup/0, ensure_started/0, create_tables/0, reset/0]).
+
+-include("im_records.hrl").
+
+setup() ->
+    ensure_started(),
+    create_tables().
+
+ensure_started() ->
+    case mnesia:system_info(is_running) of
+        yes -> ok;
+        _ ->
+            ok = mnesia:start()
+    end.
+
+create_tables() ->
+    ok = ensure_table(id_counter, set, record_info(fields, id_counter), []),
+    ok = ensure_table(user, set, record_info(fields, user), [handle]),
+    ok = ensure_table(contact_request, set, record_info(fields, contact_request), [pair_key]),
+    ok = ensure_table(conversation, set, record_info(fields, conversation), [pair_key]),
+    ok = ensure_table(message, ordered_set, record_info(fields, message), [conversation_id]),
+    ok = ensure_table(message_idempotency, set, record_info(fields, message_idempotency), []),
+    ok.
+
+reset() ->
+    lists:foreach(
+        fun(Tab) ->
+            mnesia:clear_table(Tab)
+        end,
+        [id_counter, user, contact_request, conversation, message, message_idempotency]
+    ),
+    ok.
+
+ensure_table(Name, Type, Attributes, Indexes) ->
+    case mnesia:create_table(Name, [
+        {type, Type},
+        {attributes, Attributes},
+        {index, Indexes},
+        {disc_copies, [node()]}
+    ]) of
+        {atomic, ok} -> ok;
+        {aborted, {already_exists, Name}} -> ok
+    end.
