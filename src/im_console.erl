@@ -16,6 +16,8 @@ Mirrors core request/message/profile operations with handle-based inputs.
     send_message/3,
     send_message/4,
     download_messages/4,
+    force_latest_received/2,
+    force_latest_received/3,
     mark_latest_read/2,
     mark_latest_read/3,
     pending_requests_for/1
@@ -62,6 +64,15 @@ download_messages(ReaderHandle, HandleA, HandleB, Limit) ->
     Key = im_conversations:key_for(HandleA, HandleB),
     im_messages:download(Key, ReaderHandle, Limit, undefined).
 
+-doc "Force-updates latest received marker for receiver against peer.".
+force_latest_received(ReceiverHandle, PeerHandle) ->
+    force_latest_received(ReceiverHandle, ReceiverHandle, PeerHandle).
+
+-doc "Force-updates latest received marker for receiver in explicit conversation pair.".
+force_latest_received(ReceiverHandle, HandleA, HandleB) ->
+    Key = im_conversations:key_for(HandleA, HandleB),
+    im_conversations:touch_received(Key, ReceiverHandle).
+
 -doc "Marks latest read for reader vs peer.".
 mark_latest_read(ReaderHandle, PeerHandle) ->
     mark_latest_read(ReaderHandle, ReaderHandle, PeerHandle).
@@ -69,9 +80,9 @@ mark_latest_read(ReaderHandle, PeerHandle) ->
 -doc "Marks latest read for reader in explicit handle pair conversation.".
 mark_latest_read(ReaderHandle, HandleA, HandleB) ->
     Key = im_conversations:key_for(HandleA, HandleB),
-    case im_messages:latest_message_sent_at(Key) of
-        {ok, SentAt} ->
-            im_messages:mark_read(Key, ReaderHandle, SentAt);
+    case im_messages:latest_message_delivered_at(Key) of
+        {ok, DeliveredAt} ->
+            im_messages:mark_read(Key, ReaderHandle, DeliveredAt);
         Error ->
             Error
     end.

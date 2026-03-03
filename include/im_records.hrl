@@ -32,7 +32,7 @@
     conversation_key,
     sender_handle,
     body,
-    sent_at,
+    delivered_at,
     client_msg_id = undefined
 }).
 

@@ -95,24 +95,38 @@ Bob downloads messages in conversation `(alice, bob)`:
 
 `download_messages/4` consumes queued messages from storage for that reader.
 
-## Update Most Recently Read Marker
+## Force Update Latest Received Marker
 
-Mark latest read for Bob in conversation with Alice:
+Force-update latest received for Bob in conversation with Alice:
 
 ```erlang
-13> im_console:mark_latest_read("bob", "alice").
+13> im_console:force_latest_received("bob", "alice").
 ```
 
 Equivalent explicit 3-arg form:
 
 ```erlang
-14> im_console:mark_latest_read("bob", "alice", "bob").
+14> im_console:force_latest_received("bob", "alice", "bob").
+```
+
+## Update Most Recently Read Marker
+
+Mark latest read for Bob in conversation with Alice:
+
+```erlang
+15> im_console:mark_latest_read("bob", "alice").
+```
+
+Equivalent explicit 3-arg form:
+
+```erlang
+16> im_console:mark_latest_read("bob", "alice", "bob").
 ```
 
 Notes:
 - The backend tracks conversation state per handle: delivered, received, and read timestamps.
 - `mark_latest_read/*` updates only the reader handle's marker in the conversation.
-- `mark_latest_read/*` sets read time to the most recent message `sent_at` in that conversation.
+- `mark_latest_read/*` sets read time to the most recent message `delivered_at` in that conversation.
 
 ## Direct Module Calls (Without Helper)
 

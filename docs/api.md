@@ -385,7 +385,7 @@ Success `201`:
   "conversation_key": ["alice", "bob"],
   "sender_handle": "alice",
   "body": "Hi",
-  "sent_at": 1770000000123,
+  "delivered_at": 1770000000123,
   "client_msg_id": "a1b2c3",
   "status": "sent"
 }
@@ -448,7 +448,7 @@ Success `200`:
     "conversation_key": ["alice", "bob"],
     "sender_handle": "alice",
     "body": "Hi",
-    "sent_at": 1770000000123,
+    "delivered_at": 1770000000123,
     "client_msg_id": "a1b2c3",
     "status": "sent"
   }
@@ -499,7 +499,7 @@ Success `200`:
 ```
 
 Notes:
-- `delivered_at` is server timestamp when message is accepted by server
+- `delivered_at` is server timestamp for the sending handle when message is accepted by server
 - `received_at` is server timestamp when messages are downloaded by that handle
 - only `reader_handle` read timestamp is updated by this endpoint
 - other participant read timestamp remains unchanged

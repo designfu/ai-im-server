@@ -31,7 +31,7 @@ table_definitions() ->
           indexes => [user_a_handle, user_b_handle]},
         #{name => message,
           type => ordered_set,
-          attributes => [id, conversation_key, sender_handle, body, sent_at, client_msg_id],
+          attributes => [id, conversation_key, sender_handle, body, delivered_at, client_msg_id],
           indexes => [conversation_key]},
         #{name => message_idempotency,
           type => set,

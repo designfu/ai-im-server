@@ -5,7 +5,8 @@ Conversation state keyed by sorted handle pair.
 Stores latest delivered/received/read timestamps per participant handle.
 """.
 
--export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/2, touch_received/2, touch_read/3, key_for/2]).
+-export([ensure_for_pair/2, get_between/2, list_for_user/1,
+         touch_delivery/2, touch_received/2, touch_read/3, key_for/2]).
 
 -include("im_records.hrl").
 

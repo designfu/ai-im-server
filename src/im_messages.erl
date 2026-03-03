@@ -5,7 +5,7 @@ Message send/download/read operations for 1:1 conversations.
 Messages are removed from storage when downloaded by the recipient.
 """.
 
--export([send/4, download/4, mark_read/2, mark_read/3, latest_message_sent_at/1]).
+-export([send/4, download/4, mark_read/2, mark_read/3, latest_message_delivered_at/1]).
 
 -include("im_records.hrl").
 
@@ -91,13 +91,13 @@ mark_read(ConversationKey, ReaderHandle, ReadAt) ->
             {error, user_not_found}
     end.
 
--doc "Returns the most recent `sent_at` in a conversation message queue.".
-latest_message_sent_at(ConversationKey) ->
+-doc "Returns the most recent message `delivered_at` in a conversation queue.".
+latest_message_delivered_at(ConversationKey) ->
     Fun = fun() ->
         Latest = mnesia:foldl(
-            fun(#message{conversation_key = MsgKey, sent_at = SentAt}, Acc)
+            fun(#message{conversation_key = MsgKey, delivered_at = DeliveredAt}, Acc)
                   when MsgKey =:= ConversationKey ->
-                    max(SentAt, Acc);
+                    max(DeliveredAt, Acc);
                (#message{}, Acc) ->
                     Acc
             end,
@@ -122,7 +122,7 @@ do_send(From, To, Body, ClientMsgId) ->
                     {error, not_allowed_no_accepted_request};
                 {ok, #{conversation_key := ConversationKey}} ->
                     Result = send_in_tx(ConversationKey, From, Body, ClientMsgId),
-                    maybe_touch_delivered_timestamp(ConversationKey, To, Result),
+                    maybe_touch_delivered_timestamp(ConversationKey, From, Result),
                     maybe_notify_message_new(From, To, Result),
                     Result
             end
@@ -135,13 +135,13 @@ send_in_tx(ConversationKey, SenderHandle, Body, ClientMsgId) ->
                 {ok, ExistingMessage};
             not_found ->
                 MessageId = im_id:next(message),
-                SentAt = now_ms(),
+                DeliveredAt = now_ms(),
                 Message = #message{
                     id = MessageId,
                     conversation_key = ConversationKey,
                     sender_handle = SenderHandle,
                     body = Body,
-                    sent_at = SentAt,
+                    delivered_at = DeliveredAt,
                     client_msg_id = ClientMsgId
                 },
                 mnesia:write(Message),
@@ -252,13 +252,13 @@ message_to_map(#message{id = Id,
                         conversation_key = ConversationKey,
                         sender_handle = SenderHandle,
                         body = Body,
-                        sent_at = SentAt,
+                        delivered_at = DeliveredAt,
                         client_msg_id = ClientMsgId}) ->
     #{message_id => Id,
       conversation_key => ConversationKey,
       sender_handle => SenderHandle,
       body => Body,
-      sent_at => SentAt,
+      delivered_at => DeliveredAt,
       client_msg_id => ClientMsgId,
       status => sent}.
 

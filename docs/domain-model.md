@@ -52,7 +52,7 @@ Rules:
 - One conversation per unordered handle pair.
 - Key format: `{min(handle_a, handle_b), max(handle_a, handle_b)}`.
 - Read markers are updated with client-provided timestamps.
-- Delivered markers are server-set when a message is accepted.
+- Delivered markers are server-set for the sending handle when a message is accepted.
 - Received markers are server-set when a client downloads messages.
 
 ### Message
@@ -60,7 +60,7 @@ Rules:
 - `conversation_key`
 - `sender_handle`
 - `body` (`1..4096` bytes)
-- `sent_at`
+- `delivered_at`
 - `client_msg_id` (nullable idempotency key)
 
 Storage semantics:
