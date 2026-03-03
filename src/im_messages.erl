@@ -7,83 +7,97 @@
 send(FromHandle, ToHandle, Body, ClientMsgId) ->
     case validate_body(Body) of
         ok ->
-            with_users(FromHandle, ToHandle, fun(FromUser, ToUser) ->
-                do_send(FromUser, ToUser, Body, ClientMsgId)
-            end);
+            case normalize_pair(FromHandle, ToHandle) of
+                {ok, From, To} ->
+                    case {im_users:get_by_handle(From), im_users:get_by_handle(To)} of
+                        {{ok, _}, {ok, _}} ->
+                            do_send(From, To, Body, ClientMsgId);
+                        _ ->
+                            {error, user_not_found}
+                    end;
+                Error ->
+                    Error
+            end;
         Error -> Error
     end.
 
 download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
-    case im_users:get_by_handle(DownloaderHandle) of
-        {ok, #{user_id := DownloaderUserId}} ->
-            MaxItems = max(1, Limit),
-            Fun = fun() ->
-                case validate_conversation_access(ConversationKey, DownloaderUserId) of
-                    ok ->
-                        Selected = select_downloadable_messages(
-                            ConversationKey, DownloaderUserId, BeforeMessageId
-                        ),
-                        Sorted = lists:sort(
-                            fun(A, B) -> A#message.id =< B#message.id end,
-                            Selected
-                        ),
-                        Taken = take_last(Sorted, MaxItems),
-                        lists:foreach(
-                            fun(#message{id = MessageId}) ->
-                                mnesia:delete({message, MessageId})
-                            end,
-                            Taken
-                        ),
-                        {ok, lists:map(fun message_to_map/1, Taken)};
-                    Error ->
-                        Error
-                end
-            end,
-            {atomic, Result} = mnesia:transaction(Fun),
-            maybe_touch_delivery_timestamp(ConversationKey, Result);
-        {error, not_found} ->
+    case normalize_handle(DownloaderHandle) of
+        {ok, Downloader} ->
+            case im_users:get_by_handle(Downloader) of
+                {ok, _} ->
+                    MaxItems = max(1, Limit),
+                    Fun = fun() ->
+                        case validate_conversation_access(ConversationKey, Downloader) of
+                            ok ->
+                                Selected = select_downloadable_messages(
+                                    ConversationKey, Downloader, BeforeMessageId
+                                ),
+                                Sorted = lists:sort(
+                                    fun(A, B) -> A#message.id =< B#message.id end,
+                                    Selected
+                                ),
+                                Taken = take_last(Sorted, MaxItems),
+                                lists:foreach(
+                                    fun(#message{id = MessageId}) ->
+                                        mnesia:delete({message, MessageId})
+                                    end,
+                                    Taken
+                                ),
+                                {ok, lists:map(fun message_to_map/1, Taken)};
+                            Error ->
+                                Error
+                        end
+                    end,
+                    {atomic, Result} = mnesia:transaction(Fun),
+                    maybe_touch_delivery_timestamp(ConversationKey, Result);
+                _ ->
+                    {error, user_not_found}
+            end;
+        _ ->
             {error, user_not_found}
     end.
 
 mark_read(ConversationKey, ReaderHandle) ->
-    case im_users:get_by_handle(ReaderHandle) of
-        {ok, #{user_id := ReaderUserId}} ->
-            case validate_conversation_access_outside_tx(ConversationKey, ReaderUserId) of
-                ok ->
-                    Result = im_conversations:touch_read(ConversationKey),
-                    maybe_notify_conversation_status(ConversationKey, Result),
-                    Result;
-                Error -> Error
+    case normalize_handle(ReaderHandle) of
+        {ok, Reader} ->
+            case im_users:get_by_handle(Reader) of
+                {ok, _} ->
+                    case validate_conversation_access_outside_tx(ConversationKey, Reader) of
+                        ok ->
+                            Result = im_conversations:touch_read(ConversationKey),
+                            maybe_notify_conversation_status(ConversationKey, Result),
+                            Result;
+                        Error -> Error
+                    end;
+                _ ->
+                    {error, user_not_found}
             end;
-        {error, not_found} ->
+        _ ->
             {error, user_not_found}
     end.
 
 mark_read(ConversationKey, ReaderHandle, _UpToMessageId) ->
     mark_read(ConversationKey, ReaderHandle).
 
-do_send(FromUser, ToUser, Body, ClientMsgId) ->
-    #{user_id := FromUserId} = FromUser,
-    #{user_id := ToUserId} = ToUser,
-    #{handle := FromHandle} = FromUser,
-    #{handle := ToHandle} = ToUser,
-    case im_blocks:is_blocked_between(FromUserId, ToUserId) of
+do_send(From, To, Body, ClientMsgId) ->
+    case im_blocks:is_blocked_between(From, To) of
         true ->
             {error, blocked};
         false ->
-            case im_conversations:get_between(FromHandle, ToHandle) of
+            case im_conversations:get_between(From, To) of
                 {error, not_found} ->
                     {error, not_allowed_no_accepted_request};
                 {ok, #{conversation_key := ConversationKey}} ->
-                    Result = send_in_tx(ConversationKey, FromUserId, Body, ClientMsgId),
-                    maybe_notify_message(FromHandle, ToHandle, Result),
+                    Result = send_in_tx(ConversationKey, From, Body, ClientMsgId),
+                    maybe_notify_message(From, To, Result),
                     Result
             end
     end.
 
-send_in_tx(ConversationKey, FromUserId, Body, ClientMsgId) ->
+send_in_tx(ConversationKey, SenderHandle, Body, ClientMsgId) ->
     Fun = fun() ->
-        case maybe_existing_idempotent(FromUserId, ClientMsgId) of
+        case maybe_existing_idempotent(SenderHandle, ClientMsgId) of
             {ok, ExistingMessage} ->
                 {ok, ExistingMessage};
             not_found ->
@@ -92,23 +106,23 @@ send_in_tx(ConversationKey, FromUserId, Body, ClientMsgId) ->
                 Message = #message{
                     id = MessageId,
                     conversation_key = ConversationKey,
-                    sender_user_id = FromUserId,
+                    sender_handle = SenderHandle,
                     body = Body,
                     sent_at = SentAt,
                     client_msg_id = ClientMsgId
                 },
                 mnesia:write(Message),
-                maybe_store_idempotency(FromUserId, ClientMsgId, MessageId),
+                maybe_store_idempotency(SenderHandle, ClientMsgId, MessageId),
                 {ok, message_to_map(Message)}
         end
     end,
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
-select_downloadable_messages(ConversationKey, DownloaderUserId, BeforeMessageId) ->
+select_downloadable_messages(ConversationKey, DownloaderHandle, BeforeMessageId) ->
     mnesia:foldl(
         fun(#message{} = Message, Acc) ->
-            case downloadable(Message, ConversationKey, DownloaderUserId, BeforeMessageId) of
+            case downloadable(Message, ConversationKey, DownloaderHandle, BeforeMessageId) of
                 true -> [Message | Acc];
                 false -> Acc
             end
@@ -117,19 +131,19 @@ select_downloadable_messages(ConversationKey, DownloaderUserId, BeforeMessageId)
         message
     ).
 
-downloadable(#message{conversation_key = ConversationKey, sender_user_id = SenderId, id = Id},
-             ConversationKey, DownloaderUserId, BeforeMessageId) ->
-    SenderId =/= DownloaderUserId andalso before_window(Id, BeforeMessageId);
+downloadable(#message{conversation_key = ConversationKey, sender_handle = Sender, id = Id},
+             ConversationKey, DownloaderHandle, BeforeMessageId) ->
+    Sender =/= DownloaderHandle andalso before_window(Id, BeforeMessageId);
 downloadable(_, _, _, _) ->
     false.
 
 before_window(_Id, undefined) -> true;
 before_window(Id, BeforeMessageId) -> Id < BeforeMessageId.
 
-validate_conversation_access(ConversationKey, UserId) ->
+validate_conversation_access(ConversationKey, Handle) ->
     case mnesia:read(conversation, ConversationKey, read) of
-        [#conversation{user_a_id = A, user_b_id = B}] ->
-            case UserId =:= A orelse UserId =:= B of
+        [#conversation{user_a_handle = A, user_b_handle = B}] ->
+            case Handle =:= A orelse Handle =:= B of
                 true -> ok;
                 false -> {error, forbidden}
             end;
@@ -137,8 +151,8 @@ validate_conversation_access(ConversationKey, UserId) ->
             {error, not_found}
     end.
 
-validate_conversation_access_outside_tx(ConversationKey, UserId) ->
-    Fun = fun() -> validate_conversation_access(ConversationKey, UserId) end,
+validate_conversation_access_outside_tx(ConversationKey, Handle) ->
+    Fun = fun() -> validate_conversation_access(ConversationKey, Handle) end,
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
@@ -155,8 +169,8 @@ maybe_existing_idempotent(_, undefined) ->
     not_found;
 maybe_existing_idempotent(_, <<>>) ->
     not_found;
-maybe_existing_idempotent(FromUserId, ClientMsgId) ->
-    Key = {FromUserId, ClientMsgId},
+maybe_existing_idempotent(SenderHandle, ClientMsgId) ->
+    Key = {SenderHandle, ClientMsgId},
     case mnesia:read(message_idempotency, Key, read) of
         [#message_idempotency{message_id = MessageId}] ->
             case mnesia:read(message, MessageId, read) of
@@ -168,8 +182,8 @@ maybe_existing_idempotent(FromUserId, ClientMsgId) ->
 
 maybe_store_idempotency(_, undefined, _) -> ok;
 maybe_store_idempotency(_, <<>>, _) -> ok;
-maybe_store_idempotency(FromUserId, ClientMsgId, MessageId) ->
-    Key = {FromUserId, ClientMsgId},
+maybe_store_idempotency(SenderHandle, ClientMsgId, MessageId) ->
+    Key = {SenderHandle, ClientMsgId},
     mnesia:write(#message_idempotency{key = Key, message_id = MessageId}),
     ok.
 
@@ -183,12 +197,6 @@ validate_body(Body) when is_list(Body); is_binary(Body) ->
 validate_body(_) ->
     {error, invalid_body}.
 
-with_users(FromHandle, ToHandle, Fun) ->
-    case {im_users:get_by_handle(FromHandle), im_users:get_by_handle(ToHandle)} of
-        {{ok, FromUser}, {ok, ToUser}} -> Fun(FromUser, ToUser);
-        _ -> {error, user_not_found}
-    end.
-
 take_last(List, N) ->
     Length = length(List),
     case Length =< N of
@@ -198,13 +206,13 @@ take_last(List, N) ->
 
 message_to_map(#message{id = Id,
                         conversation_key = ConversationKey,
-                        sender_user_id = SenderUserId,
+                        sender_handle = SenderHandle,
                         body = Body,
                         sent_at = SentAt,
                         client_msg_id = ClientMsgId}) ->
     #{message_id => Id,
       conversation_key => ConversationKey,
-      sender_user_id => SenderUserId,
+      sender_handle => SenderHandle,
       body => Body,
       sent_at => SentAt,
       client_msg_id => ClientMsgId,
@@ -213,26 +221,38 @@ message_to_map(#message{id = Id,
 to_binary(Value) when is_binary(Value) -> Value;
 to_binary(Value) when is_list(Value) -> unicode:characters_to_binary(Value).
 
+normalize_handle(H) when is_binary(H) ->
+    {ok, string:lowercase(binary_to_list(H))};
+normalize_handle(H) when is_list(H) ->
+    {ok, string:lowercase(H)};
+normalize_handle(_) ->
+    {error, user_not_found}.
+
+normalize_pair(A, B) ->
+    case {normalize_handle(A), normalize_handle(B)} of
+        {{ok, NA}, {ok, NB}} -> {ok, NA, NB};
+        _ -> {error, user_not_found}
+    end.
+
 now_ms() ->
     erlang:system_time(millisecond).
 
-maybe_notify_message(_FromHandle, _ToHandle, {error, _}) ->
+maybe_notify_message(_From, _To, {error, _}) ->
     ok;
-maybe_notify_message(FromHandle, ToHandle, {ok, Message}) ->
+maybe_notify_message(From, To, {ok, Message}) ->
     Payload = #{
         message_id => maps:get(message_id, Message),
         conversation_key => maps:get(conversation_key, Message),
-        handle => FromHandle,
-        from_handle => FromHandle,
-        to_handle => ToHandle
+        handle => From,
+        from_handle => From,
+        to_handle => To
     },
-    im_ws_hub:notify_handle(ToHandle, <<"message_new">>, Payload);
-maybe_notify_message(_FromHandle, _ToHandle, _) ->
+    im_ws_hub:notify_handle(To, <<"message_new">>, Payload);
+maybe_notify_message(_, _, _) ->
     ok.
 
-maybe_notify_conversation_status(ConversationKey, {ok, Conversation}) ->
+maybe_notify_conversation_status(ConversationKey, {ok, _Conversation}) ->
     {HandleA, HandleB} = handles_from_key(ConversationKey),
-    _ = Conversation,
     Base = #{conversation_key => ConversationKey},
     im_ws_hub:notify_handle(
         HandleA,
@@ -244,7 +264,7 @@ maybe_notify_conversation_status(ConversationKey, {ok, Conversation}) ->
         <<"conversation_status_updated">>,
         Base#{handle => HandleA}
     );
-maybe_notify_conversation_status(_ConversationKey, _) ->
+maybe_notify_conversation_status(_, _) ->
     ok.
 
 handles_from_key({A, B}) ->

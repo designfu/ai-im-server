@@ -65,12 +65,12 @@ handle(requests, <<"GET">>, Req0) ->
     end,
     respond_result(Req0, Result, 200);
 handle(requests_respond, <<"POST">>, Req0) ->
-    RequestIdBin = cowboy_req:binding(request_id, Req0),
-    RequestId = parse_int(RequestIdBin, -1),
     with_json_body(Req0, fun(Body, Req) ->
+        From = body_get(Body, <<"from_handle">>, undefined),
+        To = body_get(Body, <<"to_handle">>, undefined),
         Actor = body_get(Body, <<"actor_handle">>, undefined),
         Action = parse_action(body_get(Body, <<"action">>, undefined)),
-        respond_result(Req, normalize_request_result(im_requests:respond(RequestId, Actor, Action)), 200)
+        respond_result(Req, im_requests:respond(From, To, Actor, Action), 200)
     end);
 handle(messages_send, <<"POST">>, Req0) ->
     with_json_body(Req0, fun(Body, Req) ->
@@ -88,7 +88,7 @@ handle(conversations_list, <<"GET">>, Req0) ->
             {error, missing_fields};
         _ ->
             case im_users:get_by_handle(Handle) of
-                {ok, #{user_id := UserId}} -> im_conversations:list_for_user(UserId);
+                {ok, _} -> im_conversations:list_for_user(Handle);
                 {error, _} -> {error, user_not_found}
             end
     end,
@@ -274,31 +274,8 @@ body_get(Body, KeyBin, Default) when is_map(Body) ->
     end.
 
 normalize_request_result({ok, Requests}) when is_list(Requests) ->
-    {ok, [request_public_map(R) || R <- Requests]};
+    {ok, Requests};
 normalize_request_result({ok, Request}) when is_map(Request) ->
-    {ok, request_public_map(Request)};
+    {ok, Request};
 normalize_request_result(Other) ->
     Other.
-
-request_public_map(Request) ->
-    FromUserId = maps:get(from_user_id, Request, undefined),
-    ToUserId = maps:get(to_user_id, Request, undefined),
-    FromHandle = user_handle(FromUserId),
-    ToHandle = user_handle(ToUserId),
-    Base = maps:without([from_user_id, to_user_id], Request),
-    WithFrom = case FromHandle of
-        undefined -> Base;
-        _ -> Base#{from_handle => FromHandle}
-    end,
-    case ToHandle of
-        undefined -> WithFrom;
-        _ -> WithFrom#{to_handle => ToHandle}
-    end.
-
-user_handle(undefined) ->
-    undefined;
-user_handle(UserId) ->
-    case im_users:get_by_id(UserId) of
-        {ok, #{handle := Handle}} -> Handle;
-        _ -> undefined
-    end.

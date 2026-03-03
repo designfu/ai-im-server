@@ -55,24 +55,19 @@ mark_latest_read(ReaderHandle, HandleA, HandleB) ->
     im_messages:mark_read(Key, ReaderHandle).
 
 pending_requests_for(Handle) ->
-    im_requests:list_for_user(Handle, incoming, pending).
-
-respond_request(RecipientHandle, SenderHandle, Action) ->
-    case {im_users:get_by_handle(SenderHandle), pending_requests_for(RecipientHandle)} of
-        {{ok, #{user_id := SenderUserId}}, {ok, Requests}} ->
-            case find_request_id(SenderUserId, Requests) of
-                {ok, RequestId} -> im_requests:respond(RequestId, RecipientHandle, Action);
-                error -> {error, request_not_found}
-            end;
-        {{error, not_found}, _} ->
-            {error, user_not_found};
-        {_, Error} ->
+    case im_requests:list_for_user(Handle) of
+        {ok, Requests} ->
+            {ok, [R || R <- Requests, maps:get(status, R, undefined) =:= pending]};
+        Error ->
             Error
     end.
 
-find_request_id(_SenderUserId, []) ->
-    error;
-find_request_id(SenderUserId, [#{request_id := RequestId, from_user_id := SenderUserId} | _]) ->
-    {ok, RequestId};
-find_request_id(SenderUserId, [_ | Rest]) ->
-    find_request_id(SenderUserId, Rest).
+respond_request(RecipientHandle, SenderHandle, Action) ->
+    case {im_users:get_by_handle(SenderHandle), im_users:get_by_handle(RecipientHandle)} of
+        {{error, not_found}, _} ->
+            {error, user_not_found};
+        {_, {error, not_found}} ->
+            {error, user_not_found};
+        {{ok, _}, {ok, _}} ->
+            im_requests:respond(SenderHandle, RecipientHandle, RecipientHandle, Action)
+    end.

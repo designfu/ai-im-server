@@ -19,7 +19,7 @@ init([]) ->
             {"/api/v1/users/search", im_api_handler, #{action => users_search}},
             {"/api/v1/blocks", im_api_handler, #{action => blocks}},
             {"/api/v1/requests", im_api_handler, #{action => requests}},
-            {"/api/v1/requests/:request_id/respond", im_api_handler, #{action => requests_respond}},
+            {"/api/v1/requests/respond", im_api_handler, #{action => requests_respond}},
             {"/api/v1/messages", im_api_handler, #{action => messages_send}},
             {"/api/v1/conversations", im_api_handler, #{action => conversations_list}},
             {"/api/v1/conversations/:handle_a/:handle_b/download", im_api_handler, #{action => conversations_download}},

@@ -1,14 +1,13 @@
 -record(user, {
-    id,
     handle,
     full_name = <<>>,
     created_at
 }).
 
 -record(contact_request, {
-    id,
-    from_user_id,
-    to_user_id,
+    key,
+    from_handle,
+    to_handle,
     pair_key,
     status,
     created_at,
@@ -17,8 +16,6 @@
 
 -record(conversation, {
     key,
-    user_a_id,
-    user_b_id,
     user_a_handle,
     user_b_handle,
     latest_delivered_at = undefined,
@@ -29,7 +26,7 @@
 -record(message, {
     id,
     conversation_key,
-    sender_user_id,
+    sender_handle,
     body,
     sent_at,
     client_msg_id = undefined
@@ -46,8 +43,8 @@
 }).
 
 -record(block_relation, {
-    id,
-    blocker_user_id,
-    blocked_user_id,
+    key,
+    blocker_handle,
+    blocked_handle,
     created_at
 }).

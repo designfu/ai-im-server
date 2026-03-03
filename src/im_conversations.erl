@@ -1,13 +1,26 @@
 -module(im_conversations).
 
--export([ensure_for_pair/4, get_between/2, list_for_user/1, touch_delivery/1, touch_read/1, key_for/2]).
+-export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/1, touch_read/1, key_for/2]).
 
 -include("im_records.hrl").
 
-ensure_for_pair(UserAId, UserBId, HandleA, HandleB) ->
+ensure_for_pair(HandleA, HandleB) ->
     Key = key_for(HandleA, HandleB),
     Fun = fun() ->
-        ensure_for_pair_tx(Key, UserAId, UserBId)
+        case mnesia:read(conversation, Key, write) of
+            [Conversation] ->
+                {ok, conversation_to_map(Conversation)};
+            [] ->
+                {A, B} = Key,
+                Conversation = #conversation{
+                    key = Key,
+                    user_a_handle = A,
+                    user_b_handle = B,
+                    created_at = now_ms()
+                },
+                mnesia:write(Conversation),
+                {ok, conversation_to_map(Conversation)}
+        end
     end,
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
@@ -23,12 +36,13 @@ get_between(HandleA, HandleB) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
-list_for_user(UserId) ->
+list_for_user(Handle) ->
+    Normalized = normalize_handle(Handle),
     Fun = fun() ->
         Matches = mnesia:foldl(
             fun(#conversation{} = Conversation, Acc) ->
-                case Conversation#conversation.user_a_id =:= UserId orelse
-                     Conversation#conversation.user_b_id =:= UserId of
+                case Conversation#conversation.user_a_handle =:= Normalized orelse
+                     Conversation#conversation.user_b_handle =:= Normalized of
                     true -> [conversation_to_map(Conversation) | Acc];
                     false -> Acc
                 end
@@ -65,52 +79,31 @@ touch_timestamp(ConversationKey, Kind) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
-ensure_for_pair_tx(Key, UserAId, UserBId) ->
-    case mnesia:read(conversation, Key, write) of
-        [Conversation] ->
-            {ok, conversation_to_map(Conversation)};
-        [] ->
-            {HandleA, HandleB} = Key,
-            {AId, BId} = sort_user_ids(UserAId, UserBId),
-            Conversation = #conversation{
-                key = Key,
-                user_a_id = AId,
-                user_b_id = BId,
-                user_a_handle = HandleA,
-                user_b_handle = HandleB,
-                created_at = now_ms()
-            },
-            mnesia:write(Conversation),
-            {ok, conversation_to_map(Conversation)}
-    end.
-
-key_for(HandleA, HandleB) when is_binary(HandleA), is_binary(HandleB) ->
-    key_for(binary_to_list(HandleA), binary_to_list(HandleB));
 key_for(HandleA, HandleB) ->
-    case HandleA =< HandleB of
-        true -> {HandleA, HandleB};
-        false -> {HandleB, HandleA}
+    A = normalize_handle(HandleA),
+    B = normalize_handle(HandleB),
+    case A =< B of
+        true -> {A, B};
+        false -> {B, A}
     end.
-
-sort_user_ids(UserAId, UserBId) when UserAId =< UserBId -> {UserAId, UserBId};
-sort_user_ids(UserAId, UserBId) -> {UserBId, UserAId}.
 
 conversation_to_map(#conversation{key = Key,
-                                  user_a_id = A,
-                                  user_b_id = B,
                                   user_a_handle = HandleA,
                                   user_b_handle = HandleB,
                                   latest_delivered_at = LatestDeliveredAt,
                                   latest_read_at = LatestReadAt,
                                   created_at = CreatedAt}) ->
     #{conversation_key => Key,
-      user_a_id => A,
-      user_b_id => B,
       user_a_handle => HandleA,
       user_b_handle => HandleB,
       latest_delivered_at => LatestDeliveredAt,
       latest_read_at => LatestReadAt,
       created_at => CreatedAt}.
+
+normalize_handle(H) when is_binary(H) ->
+    string:lowercase(binary_to_list(H));
+normalize_handle(H) when is_list(H) ->
+    string:lowercase(H).
 
 now_ms() ->
     erlang:system_time(millisecond).

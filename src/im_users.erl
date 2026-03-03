@@ -1,7 +1,7 @@
 -module(im_users).
 -compile({no_auto_import, [register/2]}).
 
--export([register/1, register/2, update_profile/2, get_by_handle/1, get_by_id/1, get_profile/2, search/3]).
+-export([register/1, register/2, update_profile/2, get_by_handle/1, get_profile/2, search/3]).
 
 -include("im_records.hrl").
 
@@ -24,7 +24,7 @@ update_profile(Handle, FullName) ->
         ok ->
             Normalized = normalize_handle(Handle),
             Fun = fun() ->
-                case mnesia:index_read(user, Normalized, #user.handle) of
+                case mnesia:read(user, Normalized, write) of
                     [User] ->
                         Updated = User#user{full_name = normalize_full_name(FullName)},
                         mnesia:write(Updated),
@@ -42,17 +42,7 @@ update_profile(Handle, FullName) ->
 get_by_handle(Handle) ->
     Normalized = normalize_handle(Handle),
     Fun = fun() ->
-        case mnesia:index_read(user, Normalized, #user.handle) of
-            [User] -> {ok, user_to_map(User)};
-            [] -> {error, not_found}
-        end
-    end,
-    {atomic, Result} = mnesia:transaction(Fun),
-    Result.
-
-get_by_id(UserId) ->
-    Fun = fun() ->
-        case mnesia:read(user, UserId, read) of
+        case mnesia:read(user, Normalized, read) of
             [User] -> {ok, user_to_map(User)};
             [] -> {error, not_found}
         end
@@ -62,8 +52,8 @@ get_by_id(UserId) ->
 
 get_profile(RequesterHandle, TargetHandle) ->
     case {get_by_handle(RequesterHandle), get_by_handle(TargetHandle)} of
-        {{ok, #{user_id := RequesterId}}, {ok, #{user_id := TargetId}}} ->
-            case im_blocks:is_blocked_between(RequesterId, TargetId) of
+        {{ok, #{handle := Requester}}, {ok, #{handle := Target}}} ->
+            case im_blocks:is_blocked_between(Requester, Target) of
                 true -> {error, blocked};
                 false -> get_by_handle(TargetHandle)
             end;
@@ -75,14 +65,14 @@ get_profile(RequesterHandle, TargetHandle) ->
 
 search(RequesterHandle, Query, Limit) ->
     case get_by_handle(RequesterHandle) of
-        {ok, #{user_id := RequesterId}} ->
-            BlockedIds = im_blocks:list_blocked_ids(RequesterId),
+        {ok, #{handle := Requester}} ->
+            BlockedHandles = im_blocks:list_blocked_handles(Requester),
             NormalizedQuery = normalize_handle(Query),
             MaxItems = max(1, Limit),
             Fun = fun() ->
                 Matches = mnesia:foldl(
-                    fun(#user{id = UserId, handle = Handle} = User, Acc) ->
-                        case include_search_result(UserId, Handle, RequesterId, BlockedIds, NormalizedQuery) of
+                    fun(#user{handle = Handle} = User, Acc) ->
+                        case include_search_result(Handle, Requester, BlockedHandles, NormalizedQuery) of
                             true -> [user_to_map(User) | Acc];
                             false -> Acc
                         end
@@ -104,12 +94,10 @@ search(RequesterHandle, Query, Limit) ->
 
 register_normalized(NormalizedHandle, FullName) ->
     Fun = fun() ->
-        case mnesia:index_read(user, NormalizedHandle, #user.handle) of
+        case mnesia:read(user, NormalizedHandle, write) of
             [] ->
-                Id = im_id:next(user),
                 CreatedAt = now_ms(),
                 User = #user{
-                    id = Id,
                     handle = NormalizedHandle,
                     full_name = normalize_full_name(FullName),
                     created_at = CreatedAt
@@ -123,9 +111,9 @@ register_normalized(NormalizedHandle, FullName) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
-include_search_result(UserId, Handle, RequesterId, BlockedIds, NormalizedQuery) ->
-    UserId =/= RequesterId andalso
-    not ordsets:is_element(UserId, BlockedIds) andalso
+include_search_result(Handle, Requester, BlockedHandles, NormalizedQuery) ->
+    Handle =/= Requester andalso
+    not ordsets:is_element(Handle, BlockedHandles) andalso
     contains_partial(Handle, NormalizedQuery).
 
 contains_partial(Handle, Query) ->
@@ -168,8 +156,8 @@ normalize_full_name(FullName) ->
 to_binary(Value) when is_binary(Value) -> Value;
 to_binary(Value) when is_list(Value) -> unicode:characters_to_binary(Value).
 
-user_to_map(#user{id = Id, handle = Handle, full_name = FullName, created_at = CreatedAt}) ->
-    #{user_id => Id, handle => Handle, full_name => FullName, created_at => CreatedAt}.
+user_to_map(#user{handle = Handle, full_name = FullName, created_at = CreatedAt}) ->
+    #{handle => Handle, full_name => FullName, created_at => CreatedAt}.
 
 now_ms() ->
     erlang:system_time(millisecond).

@@ -17,12 +17,12 @@ ensure_started() ->
 
 create_tables() ->
     ok = ensure_table(id_counter, set, record_info(fields, id_counter), []),
-    ok = ensure_table(user, set, record_info(fields, user), [handle]),
-    ok = ensure_table(contact_request, set, record_info(fields, contact_request), [pair_key]),
-    ok = ensure_table(conversation, set, record_info(fields, conversation), [user_a_id, user_b_id, user_a_handle, user_b_handle]),
+    ok = ensure_table(user, set, record_info(fields, user), []),
+    ok = ensure_table(contact_request, set, record_info(fields, contact_request), [from_handle, to_handle, pair_key]),
+    ok = ensure_table(conversation, set, record_info(fields, conversation), [user_a_handle, user_b_handle]),
     ok = ensure_table(message, ordered_set, record_info(fields, message), [conversation_key]),
     ok = ensure_table(message_idempotency, set, record_info(fields, message_idempotency), []),
-    ok = ensure_table(block_relation, set, record_info(fields, block_relation), [blocker_user_id, blocked_user_id]),
+    ok = ensure_table(block_relation, set, record_info(fields, block_relation), [blocker_handle, blocked_handle]),
     ok.
 
 reset() ->

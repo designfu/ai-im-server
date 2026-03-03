@@ -1,96 +1,107 @@
 -module(im_blocks).
 
--export([block/2, unblock/2, is_blocked_between/2, list_blocked_ids/1]).
+-export([block/2, unblock/2, is_blocked_between/2, list_blocked_handles/1]).
 
 -include("im_records.hrl").
 
 block(BlockerHandle, BlockedHandle) ->
-    case {im_users:get_by_handle(BlockerHandle), im_users:get_by_handle(BlockedHandle)} of
-        {{ok, #{user_id := BlockerId}}, {ok, #{user_id := BlockedId}}} when BlockerId =/= BlockedId ->
-            Fun = fun() ->
-                case exists_block(BlockerId, BlockedId) of
-                    true ->
-                        {ok, #{status => blocked}};
-                    false ->
-                        BlockId = im_id:next(block_relation),
-                        Now = now_ms(),
-                        mnesia:write(#block_relation{
-                            id = BlockId,
-                            blocker_user_id = BlockerId,
-                            blocked_user_id = BlockedId,
-                            created_at = Now
-                        }),
-                        {ok, #{status => blocked}}
-                end
-            end,
-            {atomic, Result} = mnesia:transaction(Fun),
-            Result;
-        {{ok, _}, {ok, _}} ->
+    case normalize_pair(BlockerHandle, BlockedHandle) of
+        {ok, Blocker, Blocked} when Blocker =/= Blocked ->
+            case {im_users:get_by_handle(Blocker), im_users:get_by_handle(Blocked)} of
+                {{ok, _}, {ok, _}} ->
+                    Fun = fun() ->
+                        Key = {Blocker, Blocked},
+                        case mnesia:read(block_relation, Key, write) of
+                            [_] ->
+                                {ok, #{status => blocked}};
+                            [] ->
+                                mnesia:write(#block_relation{
+                                    key = Key,
+                                    blocker_handle = Blocker,
+                                    blocked_handle = Blocked,
+                                    created_at = now_ms()
+                                }),
+                                {ok, #{status => blocked}}
+                        end
+                    end,
+                    {atomic, Result} = mnesia:transaction(Fun),
+                    Result;
+                _ ->
+                    {error, user_not_found}
+            end;
+        {ok, _, _} ->
             {error, invalid_target};
-        _ ->
-            {error, user_not_found}
+        Error ->
+            Error
     end.
 
 unblock(BlockerHandle, BlockedHandle) ->
-    case {im_users:get_by_handle(BlockerHandle), im_users:get_by_handle(BlockedHandle)} of
-        {{ok, #{user_id := BlockerId}}, {ok, #{user_id := BlockedId}}} ->
+    case normalize_pair(BlockerHandle, BlockedHandle) of
+        {ok, Blocker, Blocked} ->
             Fun = fun() ->
-                delete_block_relation(BlockerId, BlockedId),
+                mnesia:delete({block_relation, {Blocker, Blocked}}),
                 {ok, #{status => unblocked}}
             end,
             {atomic, Result} = mnesia:transaction(Fun),
             Result;
-        _ ->
-            {error, user_not_found}
+        Error ->
+            Error
     end.
 
-is_blocked_between(UserAId, UserBId) ->
-    Fun = fun() ->
-        exists_block(UserAId, UserBId) orelse exists_block(UserBId, UserAId)
-    end,
-    {atomic, Result} = mnesia:transaction(Fun),
-    Result.
-
-list_blocked_ids(UserId) ->
-    Fun = fun() ->
-        mnesia:foldl(
-            fun(#block_relation{blocker_user_id = Blocker, blocked_user_id = Blocked}, Acc) ->
-                case Blocker =:= UserId orelse Blocked =:= UserId of
-                    true -> [other_user_id(UserId, Blocker, Blocked) | Acc];
-                    false -> Acc
-                end
+is_blocked_between(HandleA, HandleB) ->
+    case normalize_pair(HandleA, HandleB) of
+        {ok, A, B} ->
+            Fun = fun() ->
+                has_block(A, B) orelse has_block(B, A)
             end,
-            [],
-            block_relation
-        )
-    end,
-    {atomic, Result} = mnesia:transaction(Fun),
-    ordsets:from_list(Result).
+            {atomic, Result} = mnesia:transaction(Fun),
+            Result;
+        _ ->
+            false
+    end.
 
-exists_block(BlockerId, BlockedId) ->
-    mnesia:foldl(
-        fun(#block_relation{blocker_user_id = B, blocked_user_id = D}, Found) ->
-            Found orelse (B =:= BlockerId andalso D =:= BlockedId)
-        end,
-        false,
-        block_relation
-    ).
+list_blocked_handles(Handle) ->
+    case normalize_handle(Handle) of
+        {ok, Normalized} ->
+            Fun = fun() ->
+                mnesia:foldl(
+                    fun(#block_relation{blocker_handle = Blocker, blocked_handle = Blocked}, Acc) ->
+                        case Blocker =:= Normalized orelse Blocked =:= Normalized of
+                            true -> [other_handle(Normalized, Blocker, Blocked) | Acc];
+                            false -> Acc
+                        end
+                    end,
+                    [],
+                    block_relation
+                )
+            end,
+            {atomic, Result} = mnesia:transaction(Fun),
+            ordsets:from_list(Result);
+        _ ->
+            []
+    end.
 
-delete_block_relation(BlockerId, BlockedId) ->
-    Relations = mnesia:foldl(
-        fun(#block_relation{id = Id, blocker_user_id = B, blocked_user_id = D}, Acc) ->
-            case B =:= BlockerId andalso D =:= BlockedId of
-                true -> [Id | Acc];
-                false -> Acc
-            end
-        end,
-        [],
-        block_relation
-    ),
-    lists:foreach(fun(Id) -> mnesia:delete({block_relation, Id}) end, Relations).
+has_block(Blocker, Blocked) ->
+    case mnesia:read(block_relation, {Blocker, Blocked}, read) of
+        [_] -> true;
+        [] -> false
+    end.
 
-other_user_id(UserId, Blocker, Blocked) when UserId =:= Blocker -> Blocked;
-other_user_id(_, Blocker, _) -> Blocker.
+other_handle(Handle, Blocker, Blocked) when Handle =:= Blocker -> Blocked;
+other_handle(_, Blocker, _) -> Blocker.
+
+normalize_pair(A, B) ->
+    case {normalize_handle(A), normalize_handle(B)} of
+        {{ok, NA}, {ok, NB}} -> {ok, NA, NB};
+        _ -> {error, user_not_found}
+    end.
+
+normalize_handle(H) when is_binary(H) ->
+    {ok, string:lowercase(binary_to_list(H))};
+normalize_handle(H) when is_list(H) ->
+    {ok, string:lowercase(H)};
+normalize_handle(_) ->
+    error.
 
 now_ms() ->
     erlang:system_time(millisecond).
