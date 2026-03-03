@@ -1,13 +1,20 @@
 -module(im_users).
 -compile({no_auto_import, [register/2]}).
 
+-moduledoc """
+User/profile domain operations keyed by normalized handle.
+Provides registration, profile reads/updates, and handle search.
+""".
+
 -export([register/1, register/2, update_profile/2, get_by_handle/1, get_profile/2, search/3]).
 
 -include("im_records.hrl").
 
+-doc "Registers a new handle with an empty full name.".
 register(Handle) ->
     register(Handle, <<>>).
 
+-doc "Registers a new handle and full name.".
 register(Handle, FullName) when is_list(Handle); is_binary(Handle) ->
     case validate_handle(Handle) of
         ok ->
@@ -19,6 +26,7 @@ register(Handle, FullName) when is_list(Handle); is_binary(Handle) ->
             Error
     end.
 
+-doc "Updates full name for an existing handle.".
 update_profile(Handle, FullName) ->
     case validate_full_name(FullName) of
         ok ->
@@ -39,6 +47,7 @@ update_profile(Handle, FullName) ->
             Error
     end.
 
+-doc "Fetches a user profile by handle.".
 get_by_handle(Handle) ->
     Normalized = normalize_handle(Handle),
     Fun = fun() ->
@@ -50,6 +59,7 @@ get_by_handle(Handle) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
+-doc "Fetches a target profile with block checks from requester perspective.".
 get_profile(RequesterHandle, TargetHandle) ->
     case {get_by_handle(RequesterHandle), get_by_handle(TargetHandle)} of
         {{ok, #{handle := Requester}}, {ok, #{handle := Target}}} ->
@@ -63,6 +73,7 @@ get_profile(RequesterHandle, TargetHandle) ->
             {error, not_found}
     end.
 
+-doc "Searches profiles by partial handle while excluding blocked users.".
 search(RequesterHandle, Query, Limit) ->
     case get_by_handle(RequesterHandle) of
         {ok, #{handle := Requester}} ->

@@ -1,12 +1,18 @@
 -module(im_http_listener).
 -behaviour(gen_server).
 
+-moduledoc """
+Cowboy listener process that exposes HTTP and WebSocket routes.
+""".
+
 -export([start_link/0]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, code_change/3]).
 
+-doc "Starts the listener server process.".
 start_link() ->
     gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
 
+-doc "Gen_server init callback; starts Cowboy on configured port.".
 init([]) ->
     Port = application:get_env(im, port, 8080),
     Dispatch = cowboy_router:compile([
@@ -31,18 +37,23 @@ init([]) ->
     }),
     {ok, #{port => Port}}.
 
+-doc false.
 handle_call(_Request, _From, State) ->
     {reply, ok, State}.
 
+-doc false.
 handle_cast(_Msg, State) ->
     {noreply, State}.
 
+-doc false.
 handle_info(_Info, State) ->
     {noreply, State}.
 
+-doc false.
 terminate(_Reason, _State) ->
     ok = cowboy:stop_listener(im_http_listener),
     ok.
 
+-doc false.
 code_change(_OldVsn, State, _Extra) ->
     {ok, State}.

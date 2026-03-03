@@ -1,9 +1,15 @@
 -module(im_messages).
 
+-moduledoc """
+Message send/download/read operations for 1:1 conversations.
+Messages are removed from storage when downloaded by the recipient.
+""".
+
 -export([send/4, download/4, mark_read/2, mark_read/3]).
 
 -include("im_records.hrl").
 
+-doc "Sends a message between handles, optionally idempotent by `ClientMsgId`.".
 send(FromHandle, ToHandle, Body, ClientMsgId) ->
     case validate_body(Body) of
         ok ->
@@ -21,6 +27,7 @@ send(FromHandle, ToHandle, Body, ClientMsgId) ->
         Error -> Error
     end.
 
+-doc "Downloads and consumes queued messages for a conversation and reader.".
 download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
     case normalize_handle(DownloaderHandle) of
         {ok, Downloader} ->
@@ -58,6 +65,7 @@ download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
             {error, user_not_found}
     end.
 
+-doc "Marks latest read for the reader in a conversation.".
 mark_read(ConversationKey, ReaderHandle) ->
     case normalize_handle(ReaderHandle) of
         {ok, Reader} ->
@@ -77,6 +85,7 @@ mark_read(ConversationKey, ReaderHandle) ->
             {error, user_not_found}
     end.
 
+-doc "Compatibility overload; ignores `UpToMessageId` and marks conversation read.".
 mark_read(ConversationKey, ReaderHandle, _UpToMessageId) ->
     mark_read(ConversationKey, ReaderHandle).
 

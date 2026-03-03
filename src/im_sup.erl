@@ -1,11 +1,17 @@
 -module(im_sup).
 -behaviour(supervisor).
 
+-moduledoc """
+Top-level supervisor for websocket hub and HTTP listener workers.
+""".
+
 -export([start_link/0, init/1]).
 
+-doc "Starts the supervisor process.".
 start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
 
+-doc "Supervisor callback returning child specifications.".
 init([]) ->
     Children = [
         #{

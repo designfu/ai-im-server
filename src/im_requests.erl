@@ -1,9 +1,15 @@
 -module(im_requests).
 
+-moduledoc """
+Contact request workflow keyed by `{from_handle, to_handle}`.
+Supports send/respond/list operations and websocket notifications.
+""".
+
 -export([send/2, respond/4, list_for_user/1]).
 
 -include("im_records.hrl").
 
+-doc "Creates a pending request or auto-accepts a reverse pending request.".
 send(FromHandle, ToHandle) ->
     case normalize_pair(FromHandle, ToHandle) of
         {ok, From, To} when From =/= To ->
@@ -31,6 +37,7 @@ send(FromHandle, ToHandle) ->
             Error
     end.
 
+-doc "Applies request action (`accept|reject|cancel`) by actor.".
 respond(FromHandle, ToHandle, ActorHandle, Action) ->
     case normalize_triplet(FromHandle, ToHandle, ActorHandle) of
         {ok, From, To, Actor} ->
@@ -54,6 +61,7 @@ respond(FromHandle, ToHandle, ActorHandle, Action) ->
             {error, user_not_found}
     end.
 
+-doc "Lists all requests involving the provided handle.".
 list_for_user(Handle) ->
     case normalize_handle(Handle) of
         {ok, Normalized} ->

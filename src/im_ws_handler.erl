@@ -1,9 +1,15 @@
 -module(im_ws_handler).
 -behaviour(cowboy_websocket).
 
+-moduledoc """
+Push-only websocket endpoint.
+Clients subscribe by handle and receive server-side event envelopes.
+""".
+
 -export([init/2]).
 -export([websocket_init/1, websocket_handle/2, websocket_info/2, terminate/3]).
 
+-doc "Upgrades an HTTP request to websocket when `handle` query param is present.".
 init(Req0, _State) ->
     Qs = cowboy_req:parse_qs(Req0),
     case lists:keyfind(<<"handle">>, 1, Qs) of
@@ -17,6 +23,7 @@ init(Req0, _State) ->
             {ok, Req, #{}}
     end.
 
+-doc false.
 websocket_init(#{handle := Handle} = State) ->
     ok = im_ws_hub:register(Handle, self()),
     Reply = envelope(<<"welcome">>, #{<<"mode">> => <<"push_only">>}),
@@ -24,6 +31,7 @@ websocket_init(#{handle := Handle} = State) ->
 websocket_init(State) ->
     {ok, State}.
 
+-doc false.
 websocket_handle({text, <<"ping">>}, State) ->
     {[{text, jsx:encode(envelope(<<"pong">>, #{}))}], State};
 websocket_handle({text, _Payload}, State) ->
@@ -31,12 +39,14 @@ websocket_handle({text, _Payload}, State) ->
 websocket_handle(_Frame, State) ->
     {ok, State}.
 
+-doc false.
 websocket_info({push, Type, Payload}, State) ->
     Reply = envelope(Type, to_json_value(Payload)),
     {[{text, jsx:encode(Reply)}], State};
 websocket_info(_Info, State) ->
     {ok, State}.
 
+-doc false.
 terminate(_Reason, _Req, #{handle := _Handle}) ->
     ok = im_ws_hub:unregister(self()),
     ok;

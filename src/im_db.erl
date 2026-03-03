@@ -1,13 +1,19 @@
 -module(im_db).
 
+-moduledoc """
+Mnesia bootstrap and table management utilities for the IM backend.
+""".
+
 -export([setup/0, ensure_started/0, create_tables/0, reset/0]).
 
 -include("im_records.hrl").
 
+-doc "Starts Mnesia if needed and ensures all required tables exist.".
 setup() ->
     ensure_started(),
     create_tables().
 
+-doc "Starts Mnesia if it is not running.".
 ensure_started() ->
     case mnesia:system_info(is_running) of
         yes -> ok;
@@ -15,6 +21,7 @@ ensure_started() ->
             ok = mnesia:start()
     end.
 
+-doc "Creates all tables (if missing) and waits for availability.".
 create_tables() ->
     ok = ensure_table(id_counter, set, record_info(fields, id_counter), []),
     ok = ensure_table(user, set, record_info(fields, user), []),
@@ -26,6 +33,7 @@ create_tables() ->
     ok = wait_for_tables([id_counter, user, contact_request, conversation, message, message_idempotency, block_relation]),
     ok.
 
+-doc "Clears all application tables.".
 reset() ->
     lists:foreach(
         fun(Tab) ->

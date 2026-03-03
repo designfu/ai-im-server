@@ -1,9 +1,15 @@
 -module(im_conversations).
 
+-moduledoc """
+Conversation state keyed by sorted handle pair.
+Stores latest delivered/read timestamps at conversation level.
+""".
+
 -export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/1, touch_read/1, key_for/2]).
 
 -include("im_records.hrl").
 
+-doc "Ensures a conversation exists for the unordered handle pair.".
 ensure_for_pair(HandleA, HandleB) ->
     Key = key_for(HandleA, HandleB),
     Fun = fun() ->
@@ -25,6 +31,7 @@ ensure_for_pair(HandleA, HandleB) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
+-doc "Fetches the conversation for an unordered handle pair.".
 get_between(HandleA, HandleB) ->
     Key = key_for(HandleA, HandleB),
     Fun = fun() ->
@@ -36,6 +43,7 @@ get_between(HandleA, HandleB) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
+-doc "Lists all conversations for a handle.".
 list_for_user(Handle) ->
     Normalized = normalize_handle(Handle),
     Fun = fun() ->
@@ -55,9 +63,11 @@ list_for_user(Handle) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
+-doc "Updates `latest_delivered_at` for a conversation.".
 touch_delivery(ConversationKey) ->
     touch_timestamp(ConversationKey, delivery).
 
+-doc "Updates `latest_read_at` for a conversation.".
 touch_read(ConversationKey) ->
     touch_timestamp(ConversationKey, read).
 
@@ -79,6 +89,7 @@ touch_timestamp(ConversationKey, Kind) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
+-doc "Builds canonical sorted conversation key `{MinHandle, MaxHandle}`.".
 key_for(HandleA, HandleB) ->
     A = normalize_handle(HandleA),
     B = normalize_handle(HandleB),

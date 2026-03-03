@@ -1,8 +1,14 @@
 -module(im_api_handler).
 -behaviour(cowboy_handler).
 
+-moduledoc """
+Cowboy HTTP handler for the JSON API under `/api/v1`.
+Routes actions to domain modules and normalizes JSON responses/errors.
+""".
+
 -export([init/2]).
 
+-doc "Cowboy callback entrypoint for all configured API routes.".
 init(Req0, #{action := Action}) ->
     Method = cowboy_req:method(Req0),
     handle(Action, Method, Req0).

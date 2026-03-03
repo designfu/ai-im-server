@@ -1,7 +1,13 @@
 -module(im_mnesia_schema).
 
+-moduledoc """
+Canonical Mnesia table definitions for the IM backend.
+Used by bootstrapping/setup code and documentation.
+""".
+
 -export([table_definitions/0]).
 
+-doc "Returns a list of table definition maps.".
 table_definitions() ->
     [
         #{name => id_counter,

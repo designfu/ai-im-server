@@ -1,5 +1,10 @@
 -module(im_console).
 
+-moduledoc """
+Convenience wrapper functions for interactive Erlang shell usage.
+Mirrors core request/message/profile operations with handle-based inputs.
+""".
+
 -export([
     ensure_started/0,
     register/1,
@@ -16,44 +21,57 @@
     pending_requests_for/1
 ]).
 
+-doc "Ensures the `im` OTP application is started.".
 ensure_started() ->
     application:ensure_all_started(im).
 
+-doc "Registers a handle with default empty full name.".
 register(Handle) ->
     im_users:register(Handle).
 
+-doc "Registers a handle with full name.".
 register(Handle, FullName) ->
     im_users:register(Handle, FullName).
 
+-doc "Updates profile full name for a handle.".
 update_profile(Handle, FullName) ->
     im_users:update_profile(Handle, FullName).
 
+-doc "Sends a contact request from one handle to another.".
 send_request(FromHandle, ToHandle) ->
     im_requests:send(FromHandle, ToHandle).
 
+-doc "Approves sender request as recipient.".
 approve_request(RecipientHandle, SenderHandle) ->
     respond_request(RecipientHandle, SenderHandle, accept).
 
+-doc "Rejects sender request as recipient.".
 reject_request(RecipientHandle, SenderHandle) ->
     respond_request(RecipientHandle, SenderHandle, reject).
 
+-doc "Sends message without explicit idempotency key.".
 send_message(FromHandle, ToHandle, Body) ->
     im_messages:send(FromHandle, ToHandle, Body, undefined).
 
+-doc "Sends message with explicit idempotency key.".
 send_message(FromHandle, ToHandle, Body, ClientMsgId) ->
     im_messages:send(FromHandle, ToHandle, Body, ClientMsgId).
 
+-doc "Downloads pending messages for reader in a handle pair conversation.".
 download_messages(ReaderHandle, HandleA, HandleB, Limit) ->
     Key = im_conversations:key_for(HandleA, HandleB),
     im_messages:download(Key, ReaderHandle, Limit, undefined).
 
+-doc "Marks latest read for reader vs peer.".
 mark_latest_read(ReaderHandle, PeerHandle) ->
     mark_latest_read(ReaderHandle, ReaderHandle, PeerHandle).
 
+-doc "Marks latest read for reader in explicit handle pair conversation.".
 mark_latest_read(ReaderHandle, HandleA, HandleB) ->
     Key = im_conversations:key_for(HandleA, HandleB),
     im_messages:mark_read(Key, ReaderHandle).
 
+-doc "Lists only pending requests involving the handle.".
 pending_requests_for(Handle) ->
     case im_requests:list_for_user(Handle) of
         {ok, Requests} ->

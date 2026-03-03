@@ -1,9 +1,15 @@
 -module(im_blocks).
 
+-moduledoc """
+Blocking relationships between handles.
+Blocking denies profile access, requests, and messaging across the pair.
+""".
+
 -export([block/2, unblock/2, is_blocked_between/2, list_blocked_handles/1]).
 
 -include("im_records.hrl").
 
+-doc "Creates a block relation from `BlockerHandle` to `BlockedHandle`.".
 block(BlockerHandle, BlockedHandle) ->
     case normalize_pair(BlockerHandle, BlockedHandle) of
         {ok, Blocker, Blocked} when Blocker =/= Blocked ->
@@ -35,6 +41,7 @@ block(BlockerHandle, BlockedHandle) ->
             Error
     end.
 
+-doc "Removes an existing block relation.".
 unblock(BlockerHandle, BlockedHandle) ->
     case normalize_pair(BlockerHandle, BlockedHandle) of
         {ok, Blocker, Blocked} ->
@@ -48,6 +55,7 @@ unblock(BlockerHandle, BlockedHandle) ->
             Error
     end.
 
+-doc "Returns `true` when either side has blocked the other.".
 is_blocked_between(HandleA, HandleB) ->
     case normalize_pair(HandleA, HandleB) of
         {ok, A, B} ->
@@ -60,6 +68,7 @@ is_blocked_between(HandleA, HandleB) ->
             false
     end.
 
+-doc "Lists handles blocked by or blocking the given handle.".
 list_blocked_handles(Handle) ->
     case normalize_handle(Handle) of
         {ok, Normalized} ->

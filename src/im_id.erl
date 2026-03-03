@@ -1,9 +1,15 @@
 -module(im_id).
 
+-moduledoc """
+Transactional monotonic counters backed by Mnesia.
+Used for generating message identifiers.
+""".
+
 -export([next/1]).
 
 -include("im_records.hrl").
 
+-doc "Returns the next integer value for a named counter.".
 next(Name) ->
     case mnesia:is_transaction() of
         true ->
