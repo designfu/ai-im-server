@@ -77,8 +77,6 @@ All non-2xx responses use:
 - Request `status` (response values)
   - `pending`
   - `accepted`
-  - `rejected`
-  - `canceled`
 - Message `status` (response values)
   - `sent`
 
@@ -207,7 +205,8 @@ Success `200`:
 ```
 
 Notes:
-- Any pending contact requests between the two handles are automatically transitioned to `rejected`.
+- Any pending contact requests between the two handles are automatically deleted.
+- Each deleted pending request emits `request_updated` websocket notification to request initiator only.
 
 Errors:
 - `400 invalid_json`
@@ -301,7 +300,7 @@ Query params:
 Notes:
 - returns all requests involving `handle`
 - includes both incoming and outgoing
-- includes all statuses: `pending | accepted | rejected | canceled`
+- includes all statuses: `pending | accepted`
 - no `direction` or `status` filter parameters
 
 Success `200`:
@@ -360,12 +359,23 @@ Success `200` (`accept`):
 }
 ```
 
-Success `200` (`reject` or `cancel`):
+Success `200` (`reject`):
 ```json
 {
   "from_handle": "alice",
   "to_handle": "bob",
-  "status": "rejected",
+  "deleted": true,
+  "created_at": 1770000000100,
+  "updated_at": 1770000000900
+}
+```
+
+Success `200` (`cancel`):
+```json
+{
+  "from_handle": "alice",
+  "to_handle": "bob",
+  "deleted": true,
   "created_at": 1770000000100,
   "updated_at": 1770000000900
 }
@@ -562,7 +572,7 @@ Supported pushed `type` values:
 
 `payload.handle` semantics:
 - `request_received`: request initiator handle
-- `request_updated`: other participant handle
+- `request_updated`: other participant handle (event delivered to request initiator only)
 - `message_new`: sender handle (conversation partner)
 - `message_received`: handle that downloaded messages
 - `message_read`: handle that marked conversation as read

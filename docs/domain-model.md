@@ -18,7 +18,7 @@ Handle rules:
 Effects when A blocks B (or B blocks A):
 - profile access denied between A and B
 - new contact requests denied between A and B
-- pending contact requests between the pair are transitioned to `rejected`
+- pending contact requests between the pair are deleted
 - message sending denied between A and B
 - handle search: blocker is hidden from blocked, but blocked remains visible to blocker
 
@@ -27,7 +27,7 @@ Effects when A blocks B (or B blocks A):
 - `from_handle`
 - `to_handle`
 - `pair_key`: `{min_handle, max_handle}`
-- `status`: `pending | accepted | rejected | canceled`
+- `status`: `pending | accepted`
 - `created_at`
 - `updated_at`
 

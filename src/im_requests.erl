@@ -138,13 +138,13 @@ accept_request_tx(#contact_request{} = Request) ->
 apply_action(Request, accept) ->
     {ok, accept_request_tx(Request)};
 apply_action(Request, reject) ->
-    Updated = Request#contact_request{status = rejected, updated_at = now_ms()},
-    mnesia:write(Updated),
-    {ok, request_to_map(Updated)};
+    Deleted = deleted_request_map(Request, now_ms()),
+    mnesia:delete({contact_request, Request#contact_request.key}),
+    {ok, Deleted};
 apply_action(Request, cancel) ->
-    Updated = Request#contact_request{status = canceled, updated_at = now_ms()},
-    mnesia:write(Updated),
-    {ok, request_to_map(Updated)};
+    Deleted = deleted_request_map(Request, now_ms()),
+    mnesia:delete({contact_request, Request#contact_request.key}),
+    {ok, Deleted};
 apply_action(_, _) ->
     {error, invalid_action}.
 
@@ -166,6 +166,15 @@ request_to_map(#contact_request{key = {From, To},
       created_at => CreatedAt,
       updated_at => UpdatedAt}.
 
+deleted_request_map(#contact_request{from_handle = From,
+                                     to_handle = To,
+                                     created_at = CreatedAt}, UpdatedAt) ->
+    #{from_handle => From,
+      to_handle => To,
+      deleted => true,
+      created_at => CreatedAt,
+      updated_at => UpdatedAt}.
+
 now_ms() ->
     erlang:system_time(millisecond).
 
@@ -184,8 +193,7 @@ maybe_notify_request_updated(_, _) ->
 
 maybe_notify_request_updated_pair(Data, From, To) ->
     Base = maps:without([status], Data),
-    im_ws_hub:notify_handle(From, <<"request_updated">>, Base#{handle => To}),
-    im_ws_hub:notify_handle(To, <<"request_updated">>, Base#{handle => From}).
+    im_ws_hub:notify_handle(From, <<"request_updated">>, Base#{handle => To}).
 
 normalize_pair(A, B) ->
     case {normalize_handle(A), normalize_handle(B)} of

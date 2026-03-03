@@ -17,10 +17,10 @@ block(BlockerHandle, BlockedHandle) ->
                 {{ok, _}, {ok, _}} ->
                     Fun = fun() ->
                         Key = {Blocker, Blocked},
-                        reject_pending_requests(Blocker, Blocked),
+                        RejectedUpdates = reject_pending_requests(Blocker, Blocked),
                         case mnesia:read(block_relation, Key, write) of
                             [_] ->
-                                {ok, #{status => blocked}};
+                                {ok, RejectedUpdates};
                             [] ->
                                 mnesia:write(#block_relation{
                                     key = Key,
@@ -28,11 +28,12 @@ block(BlockerHandle, BlockedHandle) ->
                                     blocked_handle = Blocked,
                                     created_at = now_ms()
                                 }),
-                                {ok, #{status => blocked}}
+                                {ok, RejectedUpdates}
                         end
                     end,
                     {atomic, Result} = mnesia:transaction(Fun),
-                    Result;
+                    maybe_notify_request_updates(Result),
+                    {ok, #{status => blocked}};
                 _ ->
                     {error, user_not_found}
             end;
@@ -159,15 +160,39 @@ other_handle(_, Blocker, _) -> Blocker.
 reject_pending_requests(HandleA, HandleB) ->
     PairKey = pair_key(HandleA, HandleB),
     Requests = mnesia:index_read(contact_request, PairKey, #contact_request.pair_key),
-    lists:foreach(
-        fun(#contact_request{status = pending} = Request) ->
-                Updated = Request#contact_request{status = rejected, updated_at = now_ms()},
-                mnesia:write(Updated);
-           (_) ->
-                ok
+    lists:foldl(
+        fun(#contact_request{status = pending} = Request, Acc) ->
+                UpdatedAt = now_ms(),
+                Deleted = deleted_request_map(Request, UpdatedAt),
+                mnesia:delete({contact_request, Request#contact_request.key}),
+                [Deleted | Acc];
+           (_, Acc) ->
+                Acc
         end,
+        [],
         Requests
     ).
+
+deleted_request_map(#contact_request{from_handle = From,
+                                     to_handle = To,
+                                     created_at = CreatedAt}, UpdatedAt) ->
+    #{from_handle => From,
+      to_handle => To,
+      deleted => true,
+      created_at => CreatedAt,
+      updated_at => UpdatedAt}.
+
+maybe_notify_request_updates({ok, RejectedUpdates}) when is_list(RejectedUpdates) ->
+    lists:foreach(fun notify_request_updated/1, RejectedUpdates),
+    ok;
+maybe_notify_request_updates(_) ->
+    ok.
+
+notify_request_updated(#{from_handle := From, to_handle := To} = Data) ->
+    Base = maps:without([status], Data),
+    im_ws_hub:notify_handle(From, <<"request_updated">>, Base#{handle => To});
+notify_request_updated(_) ->
+    ok.
 
 pair_key(A, B) when A =< B -> {A, B};
 pair_key(A, B) -> {B, A}.
