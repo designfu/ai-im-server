@@ -5,7 +5,7 @@ Blocking relationships between handles.
 Blocking denies profile access, requests, and messaging across the pair.
 """.
 
--export([block/2, unblock/2, is_blocked_between/2, list_blocked_handles/1]).
+-export([block/2, unblock/2, is_blocked_between/2, list_blocked_handles/1, list_blocked_by/1, list_blockers_of/1]).
 
 -include("im_records.hrl").
 
@@ -17,6 +17,7 @@ block(BlockerHandle, BlockedHandle) ->
                 {{ok, _}, {ok, _}} ->
                     Fun = fun() ->
                         Key = {Blocker, Blocked},
+                        reject_pending_requests(Blocker, Blocked),
                         case mnesia:read(block_relation, Key, write) of
                             [_] ->
                                 {ok, #{status => blocked}};
@@ -90,6 +91,62 @@ list_blocked_handles(Handle) ->
             []
     end.
 
+-doc "Lists handles that are blocked by the given handle.".
+list_blocked_by(Handle) ->
+    case normalize_handle(Handle) of
+        {ok, Normalized} ->
+            case im_users:get_by_handle(Normalized) of
+                {ok, _} ->
+                    Fun = fun() ->
+                        Handles = mnesia:foldl(
+                            fun(#block_relation{blocker_handle = Blocker, blocked_handle = Blocked}, Acc) ->
+                                case Blocker =:= Normalized of
+                                    true -> [Blocked | Acc];
+                                    false -> Acc
+                                end
+                            end,
+                            [],
+                            block_relation
+                        ),
+                        {ok, lists:sort(Handles)}
+                    end,
+                    {atomic, Result} = mnesia:transaction(Fun),
+                    Result;
+                _ ->
+                    {error, user_not_found}
+            end;
+        _ ->
+            {error, user_not_found}
+    end.
+
+-doc "Lists handles that have blocked the given handle.".
+list_blockers_of(Handle) ->
+    case normalize_handle(Handle) of
+        {ok, Normalized} ->
+            case im_users:get_by_handle(Normalized) of
+                {ok, _} ->
+                    Fun = fun() ->
+                        Handles = mnesia:foldl(
+                            fun(#block_relation{blocker_handle = Blocker, blocked_handle = Blocked}, Acc) ->
+                                case Blocked =:= Normalized of
+                                    true -> [Blocker | Acc];
+                                    false -> Acc
+                                end
+                            end,
+                            [],
+                            block_relation
+                        ),
+                        {ok, lists:sort(Handles)}
+                    end,
+                    {atomic, Result} = mnesia:transaction(Fun),
+                    Result;
+                _ ->
+                    {error, user_not_found}
+            end;
+        _ ->
+            {error, user_not_found}
+    end.
+
 has_block(Blocker, Blocked) ->
     case mnesia:read(block_relation, {Blocker, Blocked}, read) of
         [_] -> true;
@@ -98,6 +155,22 @@ has_block(Blocker, Blocked) ->
 
 other_handle(Handle, Blocker, Blocked) when Handle =:= Blocker -> Blocked;
 other_handle(_, Blocker, _) -> Blocker.
+
+reject_pending_requests(HandleA, HandleB) ->
+    PairKey = pair_key(HandleA, HandleB),
+    Requests = mnesia:index_read(contact_request, PairKey, #contact_request.pair_key),
+    lists:foreach(
+        fun(#contact_request{status = pending} = Request) ->
+                Updated = Request#contact_request{status = rejected, updated_at = now_ms()},
+                mnesia:write(Updated);
+           (_) ->
+                ok
+        end,
+        Requests
+    ).
+
+pair_key(A, B) when A =< B -> {A, B};
+pair_key(A, B) -> {B, A}.
 
 normalize_pair(A, B) ->
     case {normalize_handle(A), normalize_handle(B)} of

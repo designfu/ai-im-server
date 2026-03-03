@@ -9,6 +9,8 @@ Clients subscribe by handle and receive server-side event envelopes.
 -export([init/2]).
 -export([websocket_init/1, websocket_handle/2, websocket_info/2, terminate/3]).
 
+-define(HEARTBEAT_MS, 60000).
+
 -doc "Upgrades an HTTP request to websocket when `handle` query param is present.".
 init(Req0, _State) ->
     Qs = cowboy_req:parse_qs(Req0),
@@ -26,8 +28,9 @@ init(Req0, _State) ->
 -doc false.
 websocket_init(#{handle := Handle} = State) ->
     ok = im_ws_hub:register(Handle, self()),
+    {StateWithHeartbeat, _Ref} = schedule_heartbeat(State),
     Reply = envelope(<<"welcome">>, #{<<"mode">> => <<"push_only">>}),
-    {[{text, jsx:encode(Reply)}], State};
+    {[{text, jsx:encode(Reply)}], StateWithHeartbeat};
 websocket_init(State) ->
     {ok, State}.
 
@@ -43,14 +46,20 @@ websocket_handle(_Frame, State) ->
 websocket_info({push, Type, Payload}, State) ->
     Reply = envelope(Type, to_json_value(Payload)),
     {[{text, jsx:encode(Reply)}], State};
+websocket_info(heartbeat_tick, State) ->
+    {NextState, _Ref} = schedule_heartbeat(State),
+    Reply = envelope(<<"heartbeat">>, #{<<"server_ts">> => erlang:system_time(millisecond)}),
+    {[{text, jsx:encode(Reply)}], NextState};
 websocket_info(_Info, State) ->
     {ok, State}.
 
 -doc false.
-terminate(_Reason, _Req, #{handle := _Handle}) ->
+terminate(_Reason, _Req, #{handle := _Handle} = State) ->
+    maybe_cancel_heartbeat(State),
     ok = im_ws_hub:unregister(self()),
     ok;
-terminate(_Reason, _Req, _State) ->
+terminate(_Reason, _Req, State) ->
+    maybe_cancel_heartbeat(State),
     ok.
 
 envelope(Type, Payload) ->
@@ -85,3 +94,16 @@ json_key(Key) -> to_json_value(Key).
 is_charlist([]) -> true;
 is_charlist([H | T]) when is_integer(H), H >= 0, H =< 1114111 -> is_charlist(T);
 is_charlist(_) -> false.
+
+schedule_heartbeat(State) ->
+    maybe_cancel_heartbeat(State),
+    Ref = erlang:send_after(?HEARTBEAT_MS, self(), heartbeat_tick),
+    {State#{heartbeat_ref => Ref}, Ref}.
+
+maybe_cancel_heartbeat(State) when is_map(State) ->
+    case maps:get(heartbeat_ref, State, undefined) of
+        undefined -> ok;
+        Ref -> erlang:cancel_timer(Ref), ok
+    end;
+maybe_cancel_heartbeat(_) ->
+    ok.

@@ -38,7 +38,8 @@
 - Blocking prevents:
   - future contact requests
   - message sends
-  - profile lookup/search visibility between the pair
+  - profile lookup between the pair
+  - search visibility of blocker from the blocked user
 - Applies if either side has blocked the other.
 
 ### Message Status Model

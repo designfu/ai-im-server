@@ -50,6 +50,14 @@ handle(blocks, <<"POST">>, Req0) ->
         Blocked = body_get(Body, <<"blocked_handle">>, undefined),
         respond_result(Req, im_blocks:block(Blocker, Blocked), 200)
     end);
+handle(blocks, <<"GET">>, Req0) ->
+    Query = parse_qs_map(Req0),
+    Handle = maps:get(<<"handle">>, Query, undefined),
+    Result = case Handle of
+        undefined -> {error, missing_fields};
+        _ -> im_blocks:list_blocked_by(Handle)
+    end,
+    respond_result(Req0, Result, 200);
 handle(blocks, <<"DELETE">>, Req0) ->
     with_json_body(Req0, fun(Body, Req) ->
         Blocker = body_get(Body, <<"blocker_handle">>, undefined),

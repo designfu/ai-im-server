@@ -99,6 +99,18 @@ create_pending_or_auto_accept(From, To) ->
     Result.
 
 handle_existing_requests([], From, To, Pair) ->
+    create_pending_request(From, To, Pair);
+handle_existing_requests(Existing, From, To, _) ->
+    case lists:filter(fun(#contact_request{status = pending}) -> true; (_) -> false end, Existing) of
+        [] ->
+            {error, request_exists};
+        [#contact_request{from_handle = To, to_handle = From} = ReversePending | _] ->
+            accept_request_tx(ReversePending);
+        [_ | _] ->
+            {error, request_exists}
+    end.
+
+create_pending_request(From, To, Pair) ->
     Key = {From, To},
     Now = now_ms(),
     Request = #contact_request{
@@ -111,16 +123,7 @@ handle_existing_requests([], From, To, Pair) ->
         updated_at = Now
     },
     mnesia:write(Request),
-    {ok, request_to_map(Request)};
-handle_existing_requests(Existing, From, To, _) ->
-    case lists:filter(fun(#contact_request{status = pending}) -> true; (_) -> false end, Existing) of
-        [] ->
-            {error, request_exists};
-        [#contact_request{from_handle = To, to_handle = From} = ReversePending | _] ->
-            accept_request_tx(ReversePending);
-        [_ | _] ->
-            {error, request_exists}
-    end.
+    {ok, request_to_map(Request)}.
 
 accept_request_tx(#contact_request{} = Request) ->
     Updated = Request#contact_request{status = accepted, updated_at = now_ms()},

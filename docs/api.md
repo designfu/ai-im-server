@@ -9,6 +9,7 @@ Base path: `/api/v1`
 - `GET /api/v1/users/by-handle/:handle`
 - `GET /api/v1/users/search`
 - `POST /api/v1/blocks`
+- `GET /api/v1/blocks`
 - `DELETE /api/v1/blocks`
 - `POST /api/v1/requests`
 - `GET /api/v1/requests`
@@ -173,7 +174,8 @@ Query params:
 - `limit` (optional, integer, default `20`, minimum effective `1`)
 
 Notes:
-- blocked users are excluded
+- search excludes handles that have blocked the requester
+- handles the requester has blocked are still included
 - requester is excluded from results
 
 Success `200`:
@@ -204,9 +206,27 @@ Success `200`:
 { "status": "blocked" }
 ```
 
+Notes:
+- Any pending contact requests between the two handles are automatically transitioned to `rejected`.
+
 Errors:
 - `400 invalid_json`
 - `400 invalid_target`
+- `404 user_not_found`
+
+### List Blocked Handles
+`GET /blocks`
+
+Query params:
+- `handle` (required, string)
+
+Success `200`:
+```json
+["bob", "charlie"]
+```
+
+Errors:
+- `400 missing_fields`
 - `404 user_not_found`
 
 ### Unblock User
@@ -520,6 +540,7 @@ Rules:
 - query `handle` is required
 - client request messages are not supported (except text `ping` heartbeat)
 - server replies to `ping` with `pong`
+- server sends `heartbeat` push every 60 seconds
 - all operational reads/writes happen through HTTP endpoints
 
 Push envelope shape:
@@ -532,6 +553,7 @@ Push envelope shape:
 
 Supported pushed `type` values:
 - `welcome`
+- `heartbeat`
 - `request_received`
 - `request_updated`
 - `message_new`
@@ -555,6 +577,16 @@ Examples:
   "type": "welcome",
   "payload": {
     "mode": "push_only"
+  }
+}
+```
+
+`heartbeat`
+```json
+{
+  "type": "heartbeat",
+  "payload": {
+    "server_ts": 1770000000000
   }
 }
 ```

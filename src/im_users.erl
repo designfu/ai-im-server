@@ -77,13 +77,17 @@ get_profile(RequesterHandle, TargetHandle) ->
 search(RequesterHandle, Query, Limit) ->
     case get_by_handle(RequesterHandle) of
         {ok, #{handle := Requester}} ->
-            BlockedHandles = im_blocks:list_blocked_handles(Requester),
+            BlockersResult = im_blocks:list_blockers_of(Requester),
+            Blockers = case BlockersResult of
+                {ok, Handles} -> ordsets:from_list(Handles);
+                _ -> []
+            end,
             NormalizedQuery = normalize_handle(Query),
             MaxItems = max(1, Limit),
             Fun = fun() ->
                 Matches = mnesia:foldl(
                     fun(#user{handle = Handle} = User, Acc) ->
-                        case include_search_result(Handle, Requester, BlockedHandles, NormalizedQuery) of
+                        case include_search_result(Handle, Requester, Blockers, NormalizedQuery) of
                             true -> [user_to_map(User) | Acc];
                             false -> Acc
                         end
