@@ -43,9 +43,10 @@
 
 ### Message Status Model
 - Per-message `delivered_at` / `read_at` is removed.
-- Conversation stores:
-  - `latest_delivered_at`
-  - `latest_read_at`
+- Conversation stores per-handle status:
+  - `user_a_latest_delivered_at`, `user_a_latest_read_at`
+  - `user_b_latest_delivered_at`, `user_b_latest_read_at`
+- Read updates are client-driven and use explicit timestamps.
 - Conversation identity is the sorted pair of participating handles:
   - `conversation_key = {min(handle_a, handle_b), max(handle_a, handle_b)}`
 

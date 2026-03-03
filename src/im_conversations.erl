@@ -2,10 +2,10 @@
 
 -moduledoc """
 Conversation state keyed by sorted handle pair.
-Stores latest delivered/read timestamps at conversation level.
+Stores latest delivered/read timestamps per participant handle.
 """.
 
--export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/1, touch_read/1, key_for/2]).
+-export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/2, touch_read/3, key_for/2]).
 
 -include("im_records.hrl").
 
@@ -63,25 +63,33 @@ list_for_user(Handle) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
--doc "Updates `latest_delivered_at` for a conversation.".
-touch_delivery(ConversationKey) ->
-    touch_timestamp(ConversationKey, delivery).
+-doc "Updates latest delivered timestamp for the specified participant handle.".
+touch_delivery(ConversationKey, Handle) ->
+    touch_timestamp(ConversationKey, Handle, delivery, now_ms()).
 
--doc "Updates `latest_read_at` for a conversation.".
-touch_read(ConversationKey) ->
-    touch_timestamp(ConversationKey, read).
+-doc "Sets latest read timestamp for the specified participant handle.".
+touch_read(ConversationKey, Handle, ReadAt) ->
+    touch_timestamp(ConversationKey, Handle, read, ReadAt).
 
-touch_timestamp(ConversationKey, Kind) ->
+touch_timestamp(ConversationKey, Handle, Kind, Timestamp) ->
+    Normalized = normalize_handle(Handle),
     Fun = fun() ->
         case mnesia:read(conversation, ConversationKey, write) of
-            [Conversation] ->
-                Now = now_ms(),
-                Updated = case Kind of
-                    delivery -> Conversation#conversation{latest_delivered_at = Now};
-                    read -> Conversation#conversation{latest_read_at = Now}
+            [#conversation{user_a_handle = A, user_b_handle = B} = Conversation] ->
+                Updated = case {Normalized, Kind} of
+                    {A, delivery} -> Conversation#conversation{user_a_latest_delivered_at = Timestamp};
+                    {A, read} -> Conversation#conversation{user_a_latest_read_at = Timestamp};
+                    {B, delivery} -> Conversation#conversation{user_b_latest_delivered_at = Timestamp};
+                    {B, read} -> Conversation#conversation{user_b_latest_read_at = Timestamp};
+                    _ -> forbidden
                 end,
-                mnesia:write(Updated),
-                {ok, conversation_to_map(Updated)};
+                case Updated of
+                    forbidden ->
+                        {error, forbidden};
+                    _ ->
+                        mnesia:write(Updated),
+                        {ok, conversation_to_map(Updated)}
+                end;
             [] ->
                 {error, not_found}
         end
@@ -101,14 +109,18 @@ key_for(HandleA, HandleB) ->
 conversation_to_map(#conversation{key = Key,
                                   user_a_handle = HandleA,
                                   user_b_handle = HandleB,
-                                  latest_delivered_at = LatestDeliveredAt,
-                                  latest_read_at = LatestReadAt,
+                                  user_a_latest_delivered_at = UserALatestDeliveredAt,
+                                  user_a_latest_read_at = UserALatestReadAt,
+                                  user_b_latest_delivered_at = UserBLatestDeliveredAt,
+                                  user_b_latest_read_at = UserBLatestReadAt,
                                   created_at = CreatedAt}) ->
     #{conversation_key => Key,
       user_a_handle => HandleA,
       user_b_handle => HandleB,
-      latest_delivered_at => LatestDeliveredAt,
-      latest_read_at => LatestReadAt,
+      user_a_latest_delivered_at => UserALatestDeliveredAt,
+      user_a_latest_read_at => UserALatestReadAt,
+      user_b_latest_delivered_at => UserBLatestDeliveredAt,
+      user_b_latest_read_at => UserBLatestReadAt,
       created_at => CreatedAt}.
 
 normalize_handle(H) when is_binary(H) ->

@@ -48,6 +48,7 @@ All non-2xx responses use:
   - `body_too_long`
   - `empty_body`
   - `invalid_body`
+  - `invalid_timestamp`
   - `invalid_action`
   - `invalid_target`
 - `403`
@@ -412,8 +413,10 @@ Success `200`:
     "conversation_key": ["alice", "bob"],
     "user_a_handle": "alice",
     "user_b_handle": "bob",
-    "latest_delivered_at": 1770000000500,
-    "latest_read_at": 1770000000999,
+    "user_a_latest_delivered_at": 1770000000500,
+    "user_a_latest_read_at": 1770000000900,
+    "user_b_latest_delivered_at": 1770000000800,
+    "user_b_latest_read_at": 1770000000999,
     "created_at": 1770000000001
   }
 ]
@@ -453,7 +456,7 @@ Success `200`:
 Notes:
 - only messages not sent by downloader are returned
 - returned messages are deleted from message storage
-- on non-empty result, conversation `latest_delivered_at` is advanced
+- on non-empty result, downloader's per-handle delivered timestamp is advanced
 
 Errors:
 - `400 missing_fields`
@@ -470,10 +473,11 @@ Path params:
 
 Request body fields:
 - `reader_handle` (required, string)
+- `read_at` (required, integer unix epoch milliseconds)
 
 Request example:
 ```json
-{ "reader_handle": "bob" }
+{ "reader_handle": "bob", "read_at": 1770000000999 }
 ```
 
 Success `200`:
@@ -482,14 +486,21 @@ Success `200`:
   "conversation_key": ["alice", "bob"],
   "user_a_handle": "alice",
   "user_b_handle": "bob",
-  "latest_delivered_at": 1770000000500,
-  "latest_read_at": 1770000000999,
+  "user_a_latest_delivered_at": 1770000000500,
+  "user_a_latest_read_at": 1770000000900,
+  "user_b_latest_delivered_at": 1770000000800,
+  "user_b_latest_read_at": 1770000000999,
   "created_at": 1770000000001
 }
 ```
 
+Notes:
+- only `reader_handle` read timestamp is updated by this endpoint
+- other participant read timestamp remains unchanged
+
 Errors:
 - `400 invalid_json`
+- `400 invalid_timestamp`
 - `404 user_not_found`
 - `404 not_found`
 - `403 forbidden`

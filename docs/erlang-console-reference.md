@@ -110,8 +110,9 @@ Equivalent explicit 3-arg form:
 ```
 
 Notes:
-- The backend tracks read state at conversation level (`latest_read_at`), not per-message read timestamps.
-- `mark_latest_read/*` updates that conversation-level marker.
+- The backend tracks read state per handle (`user_a_latest_read_at` / `user_b_latest_read_at`), not per-message read timestamps.
+- `mark_latest_read/*` updates only the reader handle's marker in the conversation.
+- `mark_latest_read/*` sets read time to the most recent message `sent_at` in that conversation.
 
 ## Direct Module Calls (Without Helper)
 

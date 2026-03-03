@@ -39,14 +39,17 @@ Constraints:
 - `key` (primary key): sorted handle pair tuple
 - `user_a_handle`
 - `user_b_handle`
-- `latest_delivered_at` (nullable)
-- `latest_read_at` (nullable)
+- `user_a_latest_delivered_at` (nullable)
+- `user_a_latest_read_at` (nullable)
+- `user_b_latest_delivered_at` (nullable)
+- `user_b_latest_read_at` (nullable)
 - `created_at`
 
 Rules:
 - Created when a request is accepted.
 - One conversation per unordered handle pair.
 - Key format: `{min(handle_a, handle_b), max(handle_a, handle_b)}`.
+- Read markers are updated with client-provided timestamps.
 
 ### Message
 - `id`: monotonic integer

@@ -118,7 +118,8 @@ handle(conversations_read, <<"POST">>, Req0) ->
     Key = im_conversations:key_for(HandleA, HandleB),
     with_json_body(Req0, fun(Body, Req) ->
         Reader = body_get(Body, <<"reader_handle">>, undefined),
-        respond_result(Req, im_messages:mark_read(Key, Reader), 200)
+        ReadAt = body_get(Body, <<"read_at">>, undefined),
+        respond_result(Req, im_messages:mark_read(Key, Reader, ReadAt), 200)
     end);
 handle(_Action, _Method, Req0) ->
     reply_json(Req0, 405, error_body(invalid_method)).
@@ -180,6 +181,7 @@ status_for_error(Code) when Code =:= invalid_handle;
                            Code =:= body_too_long;
                            Code =:= empty_body;
                            Code =:= invalid_body;
+                           Code =:= invalid_timestamp;
                            Code =:= invalid_action;
                            Code =:= invalid_target;
                            Code =:= missing_fields ->

@@ -5,7 +5,7 @@ Message send/download/read operations for 1:1 conversations.
 Messages are removed from storage when downloaded by the recipient.
 """.
 
--export([send/4, download/4, mark_read/2, mark_read/3]).
+-export([send/4, download/4, mark_read/2, mark_read/3, latest_message_sent_at/1]).
 
 -include("im_records.hrl").
 
@@ -57,7 +57,7 @@ download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
                         end
                     end,
                     {atomic, Result} = mnesia:transaction(Fun),
-                    maybe_touch_delivery_timestamp(ConversationKey, Result);
+                    maybe_touch_delivery_timestamp(ConversationKey, Downloader, Result);
                 _ ->
                     {error, user_not_found}
             end;
@@ -65,15 +65,21 @@ download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
             {error, user_not_found}
     end.
 
--doc "Marks latest read for the reader in a conversation.".
+-doc "Legacy overload; returns `missing_fields` (timestamp is required).".
 mark_read(ConversationKey, ReaderHandle) ->
+    _ = ConversationKey,
+    _ = ReaderHandle,
+    {error, missing_fields}.
+
+-doc "Marks latest read for the reader using an explicit timestamp.".
+mark_read(ConversationKey, ReaderHandle, ReadAt) ->
     case normalize_handle(ReaderHandle) of
         {ok, Reader} ->
             case im_users:get_by_handle(Reader) of
                 {ok, _} ->
-                    case validate_conversation_access_outside_tx(ConversationKey, Reader) of
+                    case validate_mark_read_input(ConversationKey, Reader, ReadAt) of
                         ok ->
-                            Result = im_conversations:touch_read(ConversationKey),
+                            Result = im_conversations:touch_read(ConversationKey, Reader, ReadAt),
                             maybe_notify_conversation_status(ConversationKey, Result),
                             Result;
                         Error -> Error
@@ -85,9 +91,26 @@ mark_read(ConversationKey, ReaderHandle) ->
             {error, user_not_found}
     end.
 
--doc "Compatibility overload; ignores `UpToMessageId` and marks conversation read.".
-mark_read(ConversationKey, ReaderHandle, _UpToMessageId) ->
-    mark_read(ConversationKey, ReaderHandle).
+-doc "Returns the most recent `sent_at` in a conversation message queue.".
+latest_message_sent_at(ConversationKey) ->
+    Fun = fun() ->
+        Latest = mnesia:foldl(
+            fun(#message{conversation_key = MsgKey, sent_at = SentAt}, Acc)
+                  when MsgKey =:= ConversationKey ->
+                    max(SentAt, Acc);
+               (#message{}, Acc) ->
+                    Acc
+            end,
+            0,
+            message
+        ),
+        case Latest of
+            0 -> {error, not_found};
+            _ -> {ok, Latest}
+        end
+    end,
+    {atomic, Result} = mnesia:transaction(Fun),
+    Result.
 
 do_send(From, To, Body, ClientMsgId) ->
     case im_blocks:is_blocked_between(From, To) of
@@ -165,13 +188,18 @@ validate_conversation_access_outside_tx(ConversationKey, Handle) ->
     {atomic, Result} = mnesia:transaction(Fun),
     Result.
 
-maybe_touch_delivery_timestamp(_ConversationKey, {ok, []} = Result) ->
+validate_mark_read_input(ConversationKey, Handle, ReadAt) when is_integer(ReadAt), ReadAt > 0 ->
+    validate_conversation_access_outside_tx(ConversationKey, Handle);
+validate_mark_read_input(_, _, _) ->
+    {error, invalid_timestamp}.
+
+maybe_touch_delivery_timestamp(_ConversationKey, _Downloader, {ok, []} = Result) ->
     Result;
-maybe_touch_delivery_timestamp(ConversationKey, {ok, Messages}) when is_list(Messages) ->
-    Delivery = im_conversations:touch_delivery(ConversationKey),
+maybe_touch_delivery_timestamp(ConversationKey, Downloader, {ok, Messages}) when is_list(Messages) ->
+    Delivery = im_conversations:touch_delivery(ConversationKey, Downloader),
     maybe_notify_conversation_status(ConversationKey, Delivery),
     {ok, Messages};
-maybe_touch_delivery_timestamp(_ConversationKey, Error) ->
+maybe_touch_delivery_timestamp(_ConversationKey, _Downloader, Error) ->
     Error.
 
 maybe_existing_idempotent(_, undefined) ->

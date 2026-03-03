@@ -69,7 +69,12 @@ mark_latest_read(ReaderHandle, PeerHandle) ->
 -doc "Marks latest read for reader in explicit handle pair conversation.".
 mark_latest_read(ReaderHandle, HandleA, HandleB) ->
     Key = im_conversations:key_for(HandleA, HandleB),
-    im_messages:mark_read(Key, ReaderHandle).
+    case im_messages:latest_message_sent_at(Key) of
+        {ok, SentAt} ->
+            im_messages:mark_read(Key, ReaderHandle, SentAt);
+        Error ->
+            Error
+    end.
 
 -doc "Lists only pending requests involving the handle.".
 pending_requests_for(Handle) ->
