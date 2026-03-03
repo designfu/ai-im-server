@@ -1,12 +1,6 @@
 # Erlang Console Reference
 
-This guide shows practical Erlang console commands for:
-- registering handles
-- sending/approving/rejecting requests
-- sending/downloading messages
-- updating the latest read marker for a handle
-
-These commands use the helper module `im_console`.
+This guide documents practical shell helpers in `im_console`.
 
 ## Start Console
 
@@ -22,120 +16,95 @@ Inside Erlang shell:
 1> im_console:ensure_started().
 ```
 
-## Register Handles
+## Register / Profile
 
-Register with full name:
+Register:
 
 ```erlang
 2> im_console:register("alice", "Alice Chen").
-3> im_console:register("bob", "Bob Lee").
+3> im_console:register("bob").
 ```
 
-Register with handle only:
+Update full name:
 
 ```erlang
-4> im_console:register("charlie").
+4> im_console:update_profile("bob", "Bob Lee").
 ```
 
-Update profile full name:
+## Requests
+
+Send request:
 
 ```erlang
-5> im_console:update_profile("charlie", "Charlie Park").
+5> im_console:send_request("alice", "bob").
 ```
 
-## Send Contact Requests
-
-Alice sends Bob a request:
+List only pending rows involving a handle:
 
 ```erlang
-6> im_console:send_request("alice", "bob").
+6> im_console:pending_requests_for("bob").
 ```
 
-List Bob's pending incoming requests:
+Approve (recipient approves sender):
 
 ```erlang
-7> im_console:pending_requests_for("bob").
+7> im_console:approve_request("bob", "alice").
 ```
 
-## Approve Or Reject Requests
-
-Approve sender `alice` as recipient `bob`:
+Reject (recipient rejects sender; row is deleted):
 
 ```erlang
-8> im_console:approve_request("bob", "alice").
+8> im_console:reject_request("bob", "alice").
 ```
 
-Reject sender `alice` as recipient `bob`:
+## Messages
+
+Send:
 
 ```erlang
-9> im_console:reject_request("bob", "alice").
+9> im_console:send_message("alice", "bob", "Hi Bob").
+10> im_console:send_message("alice", "bob", "Hi again", "msg-001").
 ```
 
-## Send Messages
-
-Simple send:
+Download queued inbound messages for reader in conversation pair:
 
 ```erlang
-10> im_console:send_message("alice", "bob", "Hi Bob").
-```
-
-Send with idempotency key:
-
-```erlang
-11> im_console:send_message("alice", "bob", "Hi again", "msg-001").
-```
-
-## Download Messages
-
-Bob downloads messages in conversation `(alice, bob)`:
-
-```erlang
-12> im_console:download_messages("bob", "alice", "bob", 50).
-```
-
-`download_messages/4` consumes queued messages from storage for that reader.
-
-## Force Update Latest Received Marker
-
-Force-update latest received for Bob in conversation with Alice:
-
-```erlang
-13> im_console:force_latest_received("bob", "alice").
-```
-
-Equivalent explicit 3-arg form:
-
-```erlang
-14> im_console:force_latest_received("bob", "alice", "bob").
-```
-
-## Update Most Recently Read Marker
-
-Mark latest read for Bob in conversation with Alice:
-
-```erlang
-15> im_console:mark_latest_read("bob", "alice").
-```
-
-Equivalent explicit 3-arg form:
-
-```erlang
-16> im_console:mark_latest_read("bob", "alice", "bob").
+11> im_console:download_messages("bob", "alice", "bob", 50).
 ```
 
 Notes:
-- The backend tracks conversation state per handle: delivered, received, and read timestamps.
-- `mark_latest_read/*` updates only the reader handle's marker in the conversation.
-- `mark_latest_read/*` sets read time to the most recent message `delivered_at` in that conversation.
+- download consumes/deletes returned message rows
+- only messages not sent by reader are returned
 
-## Direct Module Calls (Without Helper)
+## Conversation Markers
 
-If needed:
+Force latest received marker:
+
+```erlang
+12> im_console:force_latest_received("bob", "alice").
+13> im_console:force_latest_received("bob", "alice", "bob").
+```
+
+Mark latest read marker:
+
+```erlang
+14> im_console:mark_latest_read("bob", "alice").
+15> im_console:mark_latest_read("bob", "alice", "bob").
+```
+
+Read marker behavior:
+- helper resolves conversation key from handle pair
+- helper uses most recent queued message `delivered_at` as `read_at` value
+- helper updates only reader handle marker
+
+## Direct Module Calls
+
+Equivalent low-level calls:
 
 ```erlang
 im_users:register("alice", "Alice Chen").
 im_requests:send("alice", "bob").
 im_messages:send("alice", "bob", "hello", undefined).
 Key = im_conversations:key_for("alice", "bob").
-im_messages:mark_read(Key, "bob").
+im_messages:mark_read(Key, "bob", 1770000000999).
 ```

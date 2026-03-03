@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="dist/html-erlang-7YNYEB7F.css" />
 
-    <script defer src="dist/sidebar_items-E6FA1756.js"></script>
+    <script defer src="dist/sidebar_items-6A7A08CD.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-HBZYRXZS.js"></script>
 
@@ -142,11 +142,31 @@ Blocking denies profile access, requests, and messaging across the pair.</p>
 
     <div class="summary-row">
       <div class="summary-signature">
+        <a href="#list_blocked_by/1" data-no-tooltip="" translate="no">list_blocked_by(Handle)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Lists handles that are blocked by the given handle.</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
         <a href="#list_blocked_handles/1" data-no-tooltip="" translate="no">list_blocked_handles(Handle)</a>
 
       </div>
 
         <div class="summary-synopsis"><p>Lists handles blocked by or blocking the given handle.</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#list_blockers_of/1" data-no-tooltip="" translate="no">list_blockers_of(Handle)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Lists handles that have blocked the given handle.</p></div>
 
     </div>
 
@@ -210,6 +230,24 @@ Blocking denies profile access, requests, and messaging across the pair.</p>
 <p>Returns <code class="inline">true</code> when either side has blocked the other.</p>
   </section>
 </section>
+<section class="detail" id="list_blocked_by/1">
+
+  <div class="detail-header">
+    <a href="#list_blocked_by/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">list_blocked_by(Handle)</h1>
+
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+<p>Lists handles that are blocked by the given handle.</p>
+  </section>
+</section>
 <section class="detail" id="list_blocked_handles/1">
 
   <div class="detail-header">
@@ -226,6 +264,24 @@ Blocking denies profile access, requests, and messaging across the pair.</p>
   <section class="docstring">
 
 <p>Lists handles blocked by or blocking the given handle.</p>
+  </section>
+</section>
+<section class="detail" id="list_blockers_of/1">
+
+  <div class="detail-header">
+    <a href="#list_blockers_of/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">list_blockers_of(Handle)</h1>
+
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+<p>Lists handles that have blocked the given handle.</p>
   </section>
 </section>
 <section class="detail" id="unblock/2">

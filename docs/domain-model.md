@@ -1,82 +1,105 @@
 ## Domain Model
 
 ### User
-- `handle` (primary key): string, unique case-insensitive (stored lowercase)
-- `full_name`: profile display name (binary, max 80 bytes)
-- `created_at`: unix epoch milliseconds
+Fields:
+- `handle` (PK, normalized lowercase string)
+- `full_name` (binary, max 80 bytes)
+- `created_at` (unix epoch ms)
 
-Handle rules:
-- chars: `a-z`, `0-9`, `_`, `.`
-- length: `3..32`
+Rules:
+- Handle regex: `^[a-zA-Z0-9_.]+$`
+- Handle length: `3..32`
+- Uniqueness is case-insensitive because stored key is lowercase.
 
 ### Block Relation
-- `key` (primary key): `{blocker_handle, blocked_handle}`
+Fields:
+- `key` (PK tuple): `{blocker_handle, blocked_handle}`
 - `blocker_handle`
 - `blocked_handle`
 - `created_at`
 
-Effects when A blocks B (or B blocks A):
-- profile access denied between A and B
-- new contact requests denied between A and B
-- pending contact requests between the pair are deleted
-- message sending denied between A and B
-- handle search: blocker is hidden from blocked, but blocked remains visible to blocker
+Behavior:
+- Block is directional for storage (`A -> B`) but enforcement checks both directions.
+- `is_blocked_between(A,B)` is true if `A->B` or `B->A` exists.
+- On block creation, pending requests for unordered pair are deleted.
+- Deleting pending requests emits `request_updated` to request initiator only.
 
 ### Contact Request
-- `key` (primary key): `{from_handle, to_handle}`
-- `from_handle`
-- `to_handle`
+Fields:
+- `key` (PK): `{from_handle, to_handle}`
+- `from_handle` (initiator)
+- `to_handle` (recipient)
 - `pair_key`: `{min_handle, max_handle}`
 - `status`: `pending | accepted`
 - `created_at`
 - `updated_at`
 
+Lifecycle:
+- `send(from,to)`
+  - creates `pending` if pair has no existing pending request.
+  - auto-accepts reverse pending (`to->from`) when found.
+- `respond(..., accept)`
+  - recipient only.
+  - transitions `pending -> accepted`.
+  - ensures conversation exists.
+- `respond(..., reject)`
+  - recipient only.
+  - deletes request row (no `rejected` state retained).
+- `respond(..., cancel)`
+  - initiator only.
+  - deletes request row (no `canceled` state retained).
+
 Constraints:
-- At most one pending request per unordered handle pair.
-- Recipient (`to_handle`) is the actor for request transitions.
-- Accepting a request creates (or reuses) the conversation for the pair.
+- At most one live pending request per unordered pair.
+- Accepted rows can exist historically and are returned by request listing.
 
 ### Conversation
-- `key` (primary key): sorted handle pair tuple
+Fields:
+- `key` (PK): `{min_handle, max_handle}`
 - `user_a_handle`
 - `user_b_handle`
-- `user_a_latest_delivered_at` (nullable)
-- `user_a_latest_received_at` (nullable)
-- `user_a_latest_read_at` (nullable)
-- `user_b_latest_delivered_at` (nullable)
-- `user_b_latest_received_at` (nullable)
-- `user_b_latest_read_at` (nullable)
+- `user_a_latest_delivered_at | user_b_latest_delivered_at`
+- `user_a_latest_received_at | user_b_latest_received_at`
+- `user_a_latest_read_at | user_b_latest_read_at`
 - `created_at`
 
-Rules:
-- Created when a request is accepted.
-- One conversation per unordered handle pair.
-- Key format: `{min(handle_a, handle_b), max(handle_a, handle_b)}`.
-- Read markers are updated with client-provided timestamps.
-- Delivered markers are server-set for the sending handle when a message is accepted.
-- Received markers are server-set when a client downloads messages.
+Timestamp semantics:
+- `latest_delivered_at`:
+  - updated for sending handle when server accepts a message.
+- `latest_received_at`:
+  - updated for downloading handle when download returns non-empty list.
+- `latest_read_at`:
+  - updated for reader handle from client-supplied `read_at` timestamp.
 
 ### Message
-- `id`: monotonic integer
+Fields:
+- `id` (monotonic integer via `im_id:next(message)`)
 - `conversation_key`
 - `sender_handle`
 - `body` (`1..4096` bytes)
-- `delivered_at`
-- `client_msg_id` (nullable idempotency key)
+- `delivered_at` (server timestamp)
+- `client_msg_id` (optional idempotency key)
 
-Storage semantics:
-- Message rows are deleted once downloaded by recipient client.
-- One client per handle is assumed.
+Queue semantics:
+- Stored when accepted by server.
+- Returned only to the non-sender participant on download.
+- Deleted once returned in download response.
 
-### Idempotency
-- `client_msg_id + sender_handle` tracked via `message_idempotency` table.
+### Message Idempotency
+Fields:
+- `key`: `{sender_handle, client_msg_id}`
+- `message_id`
 
-### Error Shape
+Behavior:
+- Re-send with same key returns existing queued message when still present.
+- If original message was already downloaded/deleted, send creates a new row.
+
+### Error Envelope
 ```json
 {
   "error": {
-    "code": "handle_taken",
-    "message": "handle_taken"
+    "code": "<error_code>",
+    "message": "<message>"
   }
 }
 ```

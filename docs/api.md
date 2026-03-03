@@ -1,8 +1,8 @@
-## HTTP API (JSON)
+## HTTP + WebSocket API Reference
 
-Base path: `/api/v1`
+Base HTTP path: `/api/v1`
 
-### Current Routes And Methods
+## Route Map
 - `GET /health`
 - `POST /api/v1/users/register`
 - `PATCH /api/v1/users/:handle/profile`
@@ -18,8 +18,10 @@ Base path: `/api/v1`
 - `GET /api/v1/conversations`
 - `GET /api/v1/conversations/:handle_a/:handle_b/download`
 - `POST /api/v1/conversations/:handle_a/:handle_b/read`
+- `GET /ws?handle=<handle>`
 
-Any unsupported method for a valid route returns `405`:
+Unsupported method on valid route returns `405`:
+
 ```json
 {
   "error": {
@@ -29,8 +31,11 @@ Any unsupported method for a valid route returns `405`:
 }
 ```
 
-### Common Error Envelope
-All non-2xx responses use:
+## Common HTTP Conventions
+
+### Error Envelope
+All non-2xx responses:
+
 ```json
 {
   "error": {
@@ -40,76 +45,50 @@ All non-2xx responses use:
 }
 ```
 
-### Error Codes By HTTP Status
-- `400`
-  - `invalid_json`
-  - `missing_fields`
-  - `invalid_handle`
-  - `invalid_full_name`
-  - `body_too_long`
-  - `empty_body`
-  - `invalid_body`
-  - `invalid_timestamp`
-  - `invalid_action`
-  - `invalid_target`
-- `403`
-  - `blocked`
-  - `not_recipient`
-  - `not_initiator`
-  - `forbidden`
-  - `not_allowed_no_accepted_request`
-- `404`
-  - `not_found`
-  - `user_not_found`
-  - `requester_not_found`
-- `409`
-  - `handle_taken`
-  - `request_exists`
-  - `already_contacts`
-  - `invalid_state`
-- `500`
-  - `internal_error`
+### Common Error Codes
+- `400`: `invalid_json`, `missing_fields`, `invalid_handle`, `invalid_full_name`, `body_too_long`, `empty_body`, `invalid_body`, `invalid_timestamp`, `invalid_action`, `invalid_target`
+- `403`: `blocked`, `not_recipient`, `not_initiator`, `forbidden`, `not_allowed_no_accepted_request`
+- `404`: `not_found`, `user_not_found`, `requester_not_found`
+- `409`: `handle_taken`, `request_exists`, `already_contacts`, `invalid_state`
+- `500`: `internal_error`
 
-### Enumerated Values
-- Request `action`
-  - `accept`
-  - `reject`
-  - `cancel`
-- Request `status` (response values)
-  - `pending`
-  - `accepted`
-- Message `status` (response values)
-  - `sent`
+### Enum Values
+- Request `action` values: `accept`, `reject`, `cancel`
+- Request `status` values (persisted rows): `pending`, `accepted`
+- Message `status` value: `sent`
 
-## Endpoints
+## Health
 
-### Health
-`GET /health`
-
+### `GET /health`
 Success `200`:
+
 ```json
 { "status": "ok" }
 ```
 
-### Register User
-`POST /users/register`
+## Users
 
-Request body fields:
+### `POST /users/register`
+Registers a handle and optional profile name.
+
+Request fields:
 - `handle` (required, string)
-- `full_name` (optional, string, defaults to empty)
+- `full_name` (optional, string, default empty)
 
-Constraints:
-- handle charset: `a-z A-Z 0-9 _ .`
+Validation:
+- handle regex: `^[a-zA-Z0-9_.]+$`
 - handle length: `3..32`
-- handle uniqueness: case-insensitive
-- `full_name` max: `80` bytes
+- uniqueness is case-insensitive (stored lowercase)
+- `full_name` max 80 bytes
 
 Request example:
+
 ```json
 { "handle": "alice", "full_name": "Alice Chen" }
 ```
 
 Success `201`:
+
 ```json
 { "handle": "alice", "full_name": "Alice Chen", "created_at": 1770000000000 }
 ```
@@ -120,21 +99,23 @@ Errors:
 - `400 invalid_full_name`
 - `409 handle_taken`
 
-### Update Profile
-`PATCH /users/:handle/profile`
+### `PATCH /users/:handle/profile`
+Updates `full_name` for an existing handle.
 
 Path params:
-- `handle` (required, string)
+- `handle` (required)
 
-Request body fields:
+Request fields:
 - `full_name` (required, string)
 
 Request example:
+
 ```json
 { "full_name": "Alice C." }
 ```
 
 Success `200`:
+
 ```json
 { "handle": "alice", "full_name": "Alice C.", "created_at": 1770000000000 }
 ```
@@ -144,17 +125,18 @@ Errors:
 - `400 invalid_full_name`
 - `404 not_found`
 
-### Get Profile By Handle
-`GET /users/by-handle/:handle`
+### `GET /users/by-handle/:handle`
+Returns profile by handle.
 
 Path params:
-- `handle` (required, string)
+- `handle` (required)
 
 Query params:
-- `requester_handle` (optional, string)
-  - when provided, block rules are enforced
+- `requester_handle` (optional)
+  - if provided, block checks are applied between requester and target
 
 Success `200`:
+
 ```json
 { "handle": "bob", "full_name": "Bob Lee", "created_at": 1770000001000 }
 ```
@@ -164,20 +146,21 @@ Errors:
 - `404 requester_not_found`
 - `404 not_found`
 
-### Search Handles
-`GET /users/search`
+### `GET /users/search`
+Partial-handle search.
 
 Query params:
-- `requester_handle` (required, string)
-- `q` (optional, string, default empty; partial handle match)
-- `limit` (optional, integer, default `20`, minimum effective `1`)
+- `requester_handle` (required)
+- `q` (optional, default empty string)
+- `limit` (optional integer, default `20`, effective minimum `1`)
 
-Notes:
-- search excludes handles that have blocked the requester
-- handles the requester has blocked are still included
+Behavior:
 - requester is excluded from results
+- users who have blocked requester are excluded
+- users requester has blocked are still included
 
 Success `200`:
+
 ```json
 [
   { "handle": "bob", "full_name": "Bob Lee", "created_at": 1770000001000 }
@@ -185,42 +168,48 @@ Success `200`:
 ```
 
 Errors:
-- `400 missing_fields` (if `requester_handle` is missing)
+- `400 missing_fields`
 - `404 requester_not_found`
 
-### Block User
-`POST /blocks`
+## Blocks
 
-Request body fields:
-- `blocker_handle` (required, string)
-- `blocked_handle` (required, string)
+### `POST /blocks`
+Creates (or ensures) block relation.
+
+Request fields:
+- `blocker_handle` (required)
+- `blocked_handle` (required)
 
 Request example:
+
 ```json
 { "blocker_handle": "alice", "blocked_handle": "bob" }
 ```
 
 Success `200`:
+
 ```json
 { "status": "blocked" }
 ```
 
-Notes:
-- Any pending contact requests between the two handles are automatically deleted.
-- Each deleted pending request emits `request_updated` websocket notification to request initiator only.
+Behavior notes:
+- blocking self is invalid
+- pending requests for pair are deleted
+- each deleted pending request emits `request_updated` only to that request initiator
 
 Errors:
 - `400 invalid_json`
 - `400 invalid_target`
 - `404 user_not_found`
 
-### List Blocked Handles
-`GET /blocks`
+### `GET /blocks`
+Lists handles blocked by `handle`.
 
 Query params:
-- `handle` (required, string)
+- `handle` (required)
 
 Success `200`:
+
 ```json
 ["bob", "charlie"]
 ```
@@ -229,40 +218,50 @@ Errors:
 - `400 missing_fields`
 - `404 user_not_found`
 
-### Unblock User
-`DELETE /blocks`
+### `DELETE /blocks`
+Deletes block relation.
 
-Request body fields:
-- `blocker_handle` (required, string)
-- `blocked_handle` (required, string)
+Request fields:
+- `blocker_handle` (required)
+- `blocked_handle` (required)
 
 Request example:
+
 ```json
 { "blocker_handle": "alice", "blocked_handle": "bob" }
 ```
 
 Success `200`:
+
 ```json
 { "status": "unblocked" }
 ```
+
+Behavior notes:
+- operation is idempotent for existing/missing relation
+- no request state is reopened on unblock
 
 Errors:
 - `400 invalid_json`
 - `404 user_not_found`
 
-### Send Contact Request
-`POST /requests`
+## Contact Requests
 
-Request body fields:
-- `from_handle` (required, string)
-- `to_handle` (required, string)
+### `POST /requests`
+Creates request or auto-accepts reverse pending request.
+
+Request fields:
+- `from_handle` (required)
+- `to_handle` (required)
 
 Request example:
+
 ```json
 { "from_handle": "alice", "to_handle": "bob" }
 ```
 
-Success `201` (pending):
+Success `201` (new pending):
+
 ```json
 {
   "from_handle": "alice",
@@ -273,7 +272,8 @@ Success `201` (pending):
 }
 ```
 
-Success `201` (auto-accept when reverse pending exists):
+Success `201` (reverse pending auto-accepted):
+
 ```json
 {
   "from_handle": "bob",
@@ -285,26 +285,34 @@ Success `201` (auto-accept when reverse pending exists):
 }
 ```
 
+Behavior notes:
+- self-target request is invalid
+- blocked pairs are denied
+- if conversation already exists, returns `already_contacts`
+- `request_received` push sent only when a new pending row is created
+
 Errors:
 - `400 invalid_target`
-- `404 user_not_found`
 - `403 blocked`
+- `404 user_not_found`
 - `409 request_exists`
 - `409 already_contacts`
 
-### List Requests (All)
-`GET /requests`
+### `GET /requests`
+Lists all existing request rows involving a handle.
 
 Query params:
-- `handle` (required, string)
+- `handle` (required)
 
-Notes:
-- returns all requests involving `handle`
-- includes both incoming and outgoing
-- includes all statuses: `pending | accepted`
-- no `direction` or `status` filter parameters
+Includes:
+- incoming and outgoing rows
+- statuses: `pending`, `accepted`
+
+Excludes:
+- rejected/canceled rows (those are deleted)
 
 Success `200`:
+
 ```json
 [
   {
@@ -328,20 +336,24 @@ Errors:
 - `400 missing_fields`
 - `404 user_not_found`
 
-### Respond To Request
-`POST /requests/respond`
+### `POST /requests/respond`
+Applies action to a `pending` request.
 
-Request body fields:
-- `from_handle` (required, string)
-- `to_handle` (required, string)
-- `actor_handle` (required, string)
-- `action` (required, enum)
-  - allowed: `accept`, `reject`, `cancel`
-  - actor rules:
-    - `accept`/`reject`: actor must be request recipient (`to_handle`)
-    - `cancel`: actor must be request initiator (`from_handle`)
+Request fields:
+- `from_handle` (required)
+- `to_handle` (required)
+- `actor_handle` (required)
+- `action` (required enum):
+  - `accept`
+  - `reject`
+  - `cancel`
+
+Actor rules:
+- `accept` / `reject`: actor must equal `to_handle` (recipient)
+- `cancel`: actor must equal `from_handle` (initiator)
 
 Request example:
+
 ```json
 {
   "from_handle": "alice",
@@ -352,6 +364,7 @@ Request example:
 ```
 
 Success `200` (`accept`):
+
 ```json
 {
   "from_handle": "alice",
@@ -364,6 +377,7 @@ Success `200` (`accept`):
 ```
 
 Success `200` (`reject`):
+
 ```json
 {
   "from_handle": "alice",
@@ -375,6 +389,7 @@ Success `200` (`reject`):
 ```
 
 Success `200` (`cancel`):
+
 ```json
 {
   "from_handle": "alice",
@@ -385,25 +400,32 @@ Success `200` (`cancel`):
 }
 ```
 
+State rules:
+- only `pending` can be acted on
+- `reject` and `cancel` delete row (no terminal persisted state)
+
 Errors:
 - `400 invalid_json`
 - `400 invalid_action`
-- `404 user_not_found`
-- `404 not_found`
 - `403 not_recipient`
 - `403 not_initiator`
+- `404 user_not_found`
+- `404 not_found`
 - `409 invalid_state`
 
-### Send Message
-`POST /messages`
+## Messages
 
-Request body fields:
-- `from_handle` (required, string)
-- `to_handle` (required, string)
-- `body` (required, string)
-- `client_msg_id` (optional, string)
+### `POST /messages`
+Sends a message inside an accepted contact pair conversation.
+
+Request fields:
+- `from_handle` (required)
+- `to_handle` (required)
+- `body` (required string, 1..4096 bytes)
+- `client_msg_id` (optional string, idempotency key)
 
 Request example:
+
 ```json
 {
   "from_handle": "alice",
@@ -414,6 +436,7 @@ Request example:
 ```
 
 Success `201`:
+
 ```json
 {
   "message_id": 901,
@@ -426,22 +449,30 @@ Success `201`:
 }
 ```
 
+Behavior notes:
+- updates sender handle `latest_delivered_at` in conversation
+- sends `message_new` WS event to recipient
+- idempotency returns existing queued message if same sender + `client_msg_id` still exists
+
 Errors:
 - `400 invalid_json`
 - `400 invalid_body`
 - `400 empty_body`
 - `400 body_too_long`
-- `404 user_not_found`
 - `403 blocked`
 - `403 not_allowed_no_accepted_request`
+- `404 user_not_found`
 
-### List Conversations
-`GET /conversations`
+## Conversations
+
+### `GET /conversations`
+Lists conversations involving a handle.
 
 Query params:
-- `handle` (required, string)
+- `handle` (required)
 
 Success `200`:
+
 ```json
 [
   {
@@ -463,19 +494,20 @@ Errors:
 - `400 missing_fields`
 - `404 user_not_found`
 
-### Download Conversation Messages
-`GET /conversations/:handle_a/:handle_b/download`
+### `GET /conversations/:handle_a/:handle_b/download`
+Downloads queued inbound messages for `handle` and deletes them.
 
 Path params:
-- `handle_a` (required, string)
-- `handle_b` (required, string)
+- `handle_a` (required)
+- `handle_b` (required)
 
 Query params:
-- `handle` (required, string; downloader handle)
-- `limit` (optional, integer, default `50`, minimum effective `1`)
-- `before` (optional, integer message id; exclusive upper bound)
+- `handle` (required; downloader handle)
+- `limit` (optional integer, default `50`, effective minimum `1`)
+- `before` (optional integer; only `message_id < before`)
 
 Success `200`:
+
 ```json
 [
   {
@@ -490,34 +522,39 @@ Success `200`:
 ]
 ```
 
-Notes:
+Behavior notes:
+- downloader must be participant in that conversation
 - only messages not sent by downloader are returned
-- returned messages are deleted from message storage
-- on non-empty result, downloader's per-handle received timestamp is advanced
+- returned rows are deleted in same transaction
+- if returned list is non-empty:
+  - downloader `latest_received_at` is updated
+  - `message_received` WS event is sent to the other participant
 
 Errors:
 - `400 missing_fields`
+- `403 forbidden`
 - `404 user_not_found`
 - `404 not_found`
-- `403 forbidden`
 
-### Mark Conversation Read
-`POST /conversations/:handle_a/:handle_b/read`
+### `POST /conversations/:handle_a/:handle_b/read`
+Sets reader's latest read timestamp.
 
 Path params:
-- `handle_a` (required, string)
-- `handle_b` (required, string)
+- `handle_a` (required)
+- `handle_b` (required)
 
-Request body fields:
-- `reader_handle` (required, string)
-- `read_at` (required, integer unix epoch milliseconds)
+Request fields:
+- `reader_handle` (required)
+- `read_at` (required integer unix epoch ms, must be > 0)
 
 Request example:
+
 ```json
 { "reader_handle": "bob", "read_at": 1770000000999 }
 ```
 
 Success `200`:
+
 ```json
 {
   "conversation_key": ["alice", "bob"],
@@ -533,60 +570,85 @@ Success `200`:
 }
 ```
 
-Notes:
-- `delivered_at` is server timestamp for the sending handle when message is accepted by server
-- `received_at` is server timestamp when messages are downloaded by that handle
-- only `reader_handle` read timestamp is updated by this endpoint
-- other participant read timestamp remains unchanged
+Behavior notes:
+- only reader participant marker is changed
+- sends `message_read` WS event to other participant
 
 Errors:
 - `400 invalid_json`
 - `400 invalid_timestamp`
+- `403 forbidden`
 - `404 user_not_found`
 - `404 not_found`
-- `403 forbidden`
 
-## WebSocket Realtime (Push-Only)
+## WebSocket (Push Only)
 
-Endpoint:
+### Endpoint
 - `GET /ws?handle=<handle>`
 
-Rules:
-- query `handle` is required
-- client request messages are not supported (except text `ping` heartbeat)
-- server replies to `ping` with `pong`
-- server sends `heartbeat` push every 60 seconds
-- all operational reads/writes happen through HTTP endpoints
+Query:
+- `handle` is required
+- connection is not authenticated and handle existence is not validated at handshake
 
-Push envelope shape:
+If missing `handle`, returns `400` with:
+
+```json
+{"error":"missing_handle"}
+```
+
+### Client -> Server Frames
+- Text `ping` -> server replies envelope `pong`
+- Any other text -> error envelope with code `unsupported_request`
+
+`pong` example:
+
 ```json
 {
-  "type": "message_new",
+  "type": "pong",
+  "payload": {}
+}
+```
+
+Unsupported request example:
+
+```json
+{
+  "type": "error",
+  "error": {
+    "code": "unsupported_request"
+  }
+}
+```
+
+### Server Push Envelope
+
+```json
+{
+  "type": "<event_type>",
   "payload": { "...": "..." }
 }
 ```
 
-Supported pushed `type` values:
+### Pushed `type` Values
 - `welcome`
-- `heartbeat`
+- `heartbeat` (every 60s)
 - `request_received`
 - `request_updated`
 - `message_new`
 - `message_received`
 - `message_read`
 
-`payload.handle` semantics:
+### `payload.handle` Semantics
 - `request_received`: request initiator handle
-- `request_updated`: other participant handle (`accept`/`reject` delivered to initiator, `cancel` delivered to recipient)
+- `request_updated`: other participant handle for recipient UI context
 - `message_new`: sender handle (conversation partner)
 - `message_received`: handle that downloaded messages
-- `message_read`: handle that marked conversation as read
+- `message_read`: handle that marked read
 
-Notification payloads are intentionally minimal; fetch full details via HTTP.
-
-Examples:
+### Event Examples
 
 `welcome`
+
 ```json
 {
   "type": "welcome",
@@ -597,6 +659,7 @@ Examples:
 ```
 
 `heartbeat`
+
 ```json
 {
   "type": "heartbeat",
@@ -607,6 +670,7 @@ Examples:
 ```
 
 `request_received`
+
 ```json
 {
   "type": "request_received",
@@ -620,12 +684,13 @@ Examples:
 }
 ```
 
-`request_updated`
+`request_updated` (accept)
+
 ```json
 {
   "type": "request_updated",
   "payload": {
-    "handle": "alice",
+    "handle": "bob",
     "from_handle": "alice",
     "to_handle": "bob",
     "created_at": 1770000000100,
@@ -635,8 +700,24 @@ Examples:
 }
 ```
 
+`request_updated` (reject/cancel/block cleanup)
+
+```json
+{
+  "type": "request_updated",
+  "payload": {
+    "handle": "bob",
+    "from_handle": "alice",
+    "to_handle": "bob",
+    "deleted": true,
+    "created_at": 1770000000100,
+    "updated_at": 1770000000900
+  }
+}
+```
 
 `message_new`
+
 ```json
 {
   "type": "message_new",
@@ -651,6 +732,7 @@ Examples:
 ```
 
 `message_received`
+
 ```json
 {
   "type": "message_received",
@@ -662,6 +744,7 @@ Examples:
 ```
 
 `message_read`
+
 ```json
 {
   "type": "message_read",
@@ -671,3 +754,5 @@ Examples:
   }
 }
 ```
+
+Realtime events are notification hints; clients should fetch canonical state via HTTP endpoints.

@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="dist/html-erlang-7YNYEB7F.css" />
 
-    <script defer src="dist/sidebar_items-E6FA1756.js"></script>
+    <script defer src="dist/sidebar_items-6A7A08CD.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-HBZYRXZS.js"></script>
 
@@ -132,21 +132,31 @@ Messages are removed from storage when downloaded by the recipient.</p>
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#mark_read/2" data-no-tooltip="" translate="no">mark_read(ConversationKey, ReaderHandle)</a>
+        <a href="#latest_message_delivered_at/1" data-no-tooltip="" translate="no">latest_message_delivered_at(ConversationKey)</a>
 
       </div>
 
-        <div class="summary-synopsis"><p>Marks latest read for the reader in a conversation.</p></div>
+        <div class="summary-synopsis"><p>Returns the most recent message <code class="inline">delivered_at</code> in a conversation queue.</p></div>
 
     </div>
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#mark_read/3" data-no-tooltip="" translate="no">mark_read(ConversationKey, ReaderHandle, UpToMessageId)</a>
+        <a href="#mark_read/2" data-no-tooltip="" translate="no">mark_read(ConversationKey, ReaderHandle)</a>
 
       </div>
 
-        <div class="summary-synopsis"><p>Compatibility overload; ignores <code class="inline">UpToMessageId</code> and marks conversation read.</p></div>
+        <div class="summary-synopsis"><p>Legacy overload; returns <code class="inline">missing_fields</code> (timestamp is required).</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#mark_read/3" data-no-tooltip="" translate="no">mark_read(ConversationKey, ReaderHandle, ReadAt)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Marks latest read for the reader using an explicit timestamp.</p></div>
 
     </div>
 
@@ -192,6 +202,24 @@ Messages are removed from storage when downloaded by the recipient.</p>
 <p>Downloads and consumes queued messages for a conversation and reader.</p>
   </section>
 </section>
+<section class="detail" id="latest_message_delivered_at/1">
+
+  <div class="detail-header">
+    <a href="#latest_message_delivered_at/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">latest_message_delivered_at(ConversationKey)</h1>
+
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+<p>Returns the most recent message <code class="inline">delivered_at</code> in a conversation queue.</p>
+  </section>
+</section>
 <section class="detail" id="mark_read/2">
 
   <div class="detail-header">
@@ -207,7 +235,7 @@ Messages are removed from storage when downloaded by the recipient.</p>
 
   <section class="docstring">
 
-<p>Marks latest read for the reader in a conversation.</p>
+<p>Legacy overload; returns <code class="inline">missing_fields</code> (timestamp is required).</p>
   </section>
 </section>
 <section class="detail" id="mark_read/3">
@@ -217,7 +245,7 @@ Messages are removed from storage when downloaded by the recipient.</p>
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">mark_read(ConversationKey, ReaderHandle, UpToMessageId)</h1>
+      <h1 class="signature" translate="no">mark_read(ConversationKey, ReaderHandle, ReadAt)</h1>
 
 
     </div>
@@ -225,7 +253,7 @@ Messages are removed from storage when downloaded by the recipient.</p>
 
   <section class="docstring">
 
-<p>Compatibility overload; ignores <code class="inline">UpToMessageId</code> and marks conversation read.</p>
+<p>Marks latest read for the reader using an explicit timestamp.</p>
   </section>
 </section>
 <section class="detail" id="send/4">

@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="dist/html-erlang-7YNYEB7F.css" />
 
-    <script defer src="dist/sidebar_items-E6FA1756.js"></script>
+    <script defer src="dist/sidebar_items-6A7A08CD.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-HBZYRXZS.js"></script>
 
@@ -103,7 +103,7 @@ im
 
     <section id="moduledoc">
 <p>Conversation state keyed by sorted handle pair.
-Stores latest delivered/read timestamps at conversation level.</p>
+Stores latest delivered/received/read timestamps per participant handle.</p>
     </section>
 
 </div>
@@ -162,21 +162,31 @@ Stores latest delivered/read timestamps at conversation level.</p>
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#touch_delivery/1" data-no-tooltip="" translate="no">touch_delivery(ConversationKey)</a>
+        <a href="#touch_delivery/2" data-no-tooltip="" translate="no">touch_delivery(ConversationKey, Handle)</a>
 
       </div>
 
-        <div class="summary-synopsis"><p>Updates <code class="inline">latest_delivered_at</code> for a conversation.</p></div>
+        <div class="summary-synopsis"><p>Updates latest delivered timestamp for the specified participant handle.</p></div>
 
     </div>
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#touch_read/1" data-no-tooltip="" translate="no">touch_read(ConversationKey)</a>
+        <a href="#touch_read/3" data-no-tooltip="" translate="no">touch_read(ConversationKey, Handle, ReadAt)</a>
 
       </div>
 
-        <div class="summary-synopsis"><p>Updates <code class="inline">latest_read_at</code> for a conversation.</p></div>
+        <div class="summary-synopsis"><p>Sets latest read timestamp for the specified participant handle.</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#touch_received/2" data-no-tooltip="" translate="no">touch_received(ConversationKey, Handle)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Updates latest received timestamp for the specified participant handle.</p></div>
 
     </div>
 
@@ -266,14 +276,14 @@ Stores latest delivered/read timestamps at conversation level.</p>
 <p>Lists all conversations for a handle.</p>
   </section>
 </section>
-<section class="detail" id="touch_delivery/1">
+<section class="detail" id="touch_delivery/2">
 
   <div class="detail-header">
-    <a href="#touch_delivery/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+    <a href="#touch_delivery/2" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">touch_delivery(ConversationKey)</h1>
+      <h1 class="signature" translate="no">touch_delivery(ConversationKey, Handle)</h1>
 
 
     </div>
@@ -281,17 +291,17 @@ Stores latest delivered/read timestamps at conversation level.</p>
 
   <section class="docstring">
 
-<p>Updates <code class="inline">latest_delivered_at</code> for a conversation.</p>
+<p>Updates latest delivered timestamp for the specified participant handle.</p>
   </section>
 </section>
-<section class="detail" id="touch_read/1">
+<section class="detail" id="touch_read/3">
 
   <div class="detail-header">
-    <a href="#touch_read/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+    <a href="#touch_read/3" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">touch_read(ConversationKey)</h1>
+      <h1 class="signature" translate="no">touch_read(ConversationKey, Handle, ReadAt)</h1>
 
 
     </div>
@@ -299,7 +309,25 @@ Stores latest delivered/read timestamps at conversation level.</p>
 
   <section class="docstring">
 
-<p>Updates <code class="inline">latest_read_at</code> for a conversation.</p>
+<p>Sets latest read timestamp for the specified participant handle.</p>
+  </section>
+</section>
+<section class="detail" id="touch_received/2">
+
+  <div class="detail-header">
+    <a href="#touch_received/2" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">touch_received(ConversationKey, Handle)</h1>
+
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+<p>Updates latest received timestamp for the specified participant handle.</p>
   </section>
 </section>
 
