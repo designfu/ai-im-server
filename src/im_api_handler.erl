@@ -141,7 +141,7 @@ respond_result(Req0, _Other, _SuccessCode) ->
 
 reply_json(Req0, Status, Body) ->
     Req = cowboy_req:reply(Status, #{<<"content-type">> => <<"application/json">>},
-                           jsx:encode(Body, []), Req0),
+                           jsx:encode(Body), Req0),
     {ok, Req, #{}}.
 
 error_body(Code) ->

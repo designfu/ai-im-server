@@ -20,20 +20,20 @@ init(Req0, _State) ->
 websocket_init(#{handle := Handle} = State) ->
     ok = im_ws_hub:register(Handle, self()),
     Reply = envelope(<<"welcome">>, #{<<"mode">> => <<"push_only">>}),
-    {[{text, jsx:encode(Reply, [])}], State};
+    {[{text, jsx:encode(Reply)}], State};
 websocket_init(State) ->
     {ok, State}.
 
 websocket_handle({text, <<"ping">>}, State) ->
-    {[{text, jsx:encode(envelope(<<"pong">>, #{}), [])}], State};
+    {[{text, jsx:encode(envelope(<<"pong">>, #{}))}], State};
 websocket_handle({text, _Payload}, State) ->
-    {[{text, jsx:encode(error_envelope(<<"unsupported_request">>), [])}], State};
+    {[{text, jsx:encode(error_envelope(<<"unsupported_request">>))}], State};
 websocket_handle(_Frame, State) ->
     {ok, State}.
 
 websocket_info({push, Type, Payload}, State) ->
     Reply = envelope(Type, to_json_value(Payload)),
-    {[{text, jsx:encode(Reply, [])}], State};
+    {[{text, jsx:encode(Reply)}], State};
 websocket_info(_Info, State) ->
     {ok, State}.
 

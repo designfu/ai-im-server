@@ -23,6 +23,7 @@ create_tables() ->
     ok = ensure_table(message, ordered_set, record_info(fields, message), [conversation_key]),
     ok = ensure_table(message_idempotency, set, record_info(fields, message_idempotency), []),
     ok = ensure_table(block_relation, set, record_info(fields, block_relation), [blocker_handle, blocked_handle]),
+    ok = wait_for_tables([id_counter, user, contact_request, conversation, message, message_idempotency, block_relation]),
     ok.
 
 reset() ->
@@ -57,4 +58,11 @@ ensure_table_ram_copy(Name, Type, Attributes, Indexes) ->
         {atomic, ok} -> ok;
         {aborted, {already_exists, Name}} -> ok;
         {aborted, _Reason} -> ok
+    end.
+
+wait_for_tables(Tables) ->
+    case mnesia:wait_for_tables(Tables, 10000) of
+        ok -> ok;
+        {timeout, Missing} -> erlang:error({mnesia_tables_timeout, Missing});
+        {error, Reason} -> erlang:error({mnesia_tables_error, Reason})
     end.
