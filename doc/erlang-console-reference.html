@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="x-ua-compatible" content="ie=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="ExDoc v0.39.1">
+    <meta name="project" content="im v0.1.0">
+
+
+    <title>Erlang Console Reference — im v0.1.0</title>
+
+    <link rel="stylesheet" href="dist/html-erlang-7YNYEB7F.css" />
+
+    <script defer src="dist/sidebar_items-E6FA1756.js"></script>
+    <script defer src="docs_config.js"></script>
+    <script defer src="dist/html-HBZYRXZS.js"></script>
+
+  </head>
+  <body>
+    <script>(()=>{var t="ex_doc:settings",e="dark";var o="dark",s="light";var E="sidebar_state",n="closed";var r="sidebar_width";var a="sidebar-open";var i=new URLSearchParams(window.location.search),S=i.get("theme")||JSON.parse(localStorage.getItem(t)||"{}").theme;(S===o||S!==s&&window.matchMedia("(prefers-color-scheme: dark)").matches)&&document.body.classList.add(e);var d=sessionStorage.getItem(E),A=d!==n&&!window.matchMedia(`screen and (max-width: ${768}px)`).matches;document.body.classList.toggle(a,A);var c=sessionStorage.getItem(r);c&&document.body.style.setProperty("--sidebarWidth",`${c}px`);var p=/(Macintosh|iPhone|iPad|iPod)/.test(window.navigator.userAgent);document.documentElement.classList.toggle("apple-os",p);})();
+</script>
+
+<div class="body-wrapper">
+
+<button id="sidebar-menu" class="sidebar-button sidebar-toggle" aria-label="toggle sidebar" aria-controls="sidebar">
+  <i class="ri-menu-line ri-lg" title="Collapse/expand sidebar"></i>
+</button>
+
+<nav id="sidebar" class="sidebar">
+
+  <div class="sidebar-header">
+    <div class="sidebar-projectInfo">
+
+      <div>
+        <a href="overview.html" class="sidebar-projectName" translate="no">
+im
+        </a>
+        <div class="sidebar-projectVersion" translate="no">
+          v0.1.0
+        </div>
+      </div>
+    </div>
+    <ul id="sidebar-list-nav" class="sidebar-list-nav" role="tablist" data-extras=""></ul>
+  </div>
+</nav>
+
+<output role="status" id="toast"></output>
+
+<main class="content page-extra" id="main" data-type="extras">
+  <div id="content" class="content-inner">
+    <div class="top-search">
+      <div class="search-settings">
+        <form class="search-bar" action="search.html">
+          <label class="search-label">
+            <span class="sr-only">Search documentation of im</span>
+            <div class="search-input-wrapper">
+              <input name="q" type="text" class="search-input" placeholder="Press / to search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+              <button type="button" tabindex="-1" class="search-close-button" aria-hidden="true">
+                <i class="ri-close-line ri-lg" title="Cancel search"></i>
+              </button>
+            </div>
+          </label>
+        </form>
+        <div class="autocomplete">
+        </div>
+        <div class="engine-selector" data-multiple="false">
+          <button type="button" class="engine-button" aria-label="Select search engine" aria-haspopup="true" aria-expanded="false">
+            <i class="ri-search-2-line" aria-hidden="true"></i>
+            <span class="engine-name">Default</span>
+            <i class="ri-arrow-down-s-line" aria-hidden="true"></i>
+          </button>
+          <div class="engine-dropdown" hidden role="menu">
+
+              <button type="button"
+                      class="engine-option"
+                      data-engine-url="search.html?q="
+                      role="menuitemradio"
+                      aria-checked="true">
+                <span class="name">Default</span>
+                <span class="help">In-browser search</span>
+              </button>
+
+          </div>
+        </div>
+        <button class="icon-settings display-settings">
+          <i class="ri-settings-3-line"></i>
+          <span class="sr-only">Settings</span>
+        </button>
+      </div>
+    </div>
+
+<div id="top-content">
+  <div class="heading-with-actions top-heading">
+    <h1>Erlang Console Reference</h1>
+
+
+  </div>
+
+
+<p>This guide shows practical Erlang console commands for:</p><ul><li>registering handles</li><li>sending/approving/rejecting requests</li><li>sending/downloading messages</li><li>updating the latest read marker for a handle</li></ul><p>These commands use the helper module <code class="inline">im_console</code>.</p><h2 id="start-console" class="section-heading"><a href="#start-console" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Start Console</span></h2><p>From project root:</p><pre><code class="makeup bash" translate="no"><span class="">_build/default/rel/im/bin/im console
+</span></code></pre><p>Inside Erlang shell:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">1&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">ensure_started</span><span class="p" data-group-id="7793704286-1">(</span><span class="p" data-group-id="7793704286-1">)</span><span class="p">.</span></code></pre><h2 id="register-handles" class="section-heading"><a href="#register-handles" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Register Handles</span></h2><p>Register with full name:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">2&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">register</span><span class="p" data-group-id="4614120006-1">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Alice Chen&quot;</span><span class="p" data-group-id="4614120006-1">)</span><span class="p">.</span><span class="gp unselectable">
+3&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">register</span><span class="p" data-group-id="4614120006-2">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Bob Lee&quot;</span><span class="p" data-group-id="4614120006-2">)</span><span class="p">.</span></code></pre><p>Register with handle only:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">4&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">register</span><span class="p" data-group-id="4667930687-1">(</span><span class="s">&quot;charlie&quot;</span><span class="p" data-group-id="4667930687-1">)</span><span class="p">.</span></code></pre><p>Update profile full name:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">5&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">update_profile</span><span class="p" data-group-id="9399880971-1">(</span><span class="s">&quot;charlie&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Charlie Park&quot;</span><span class="p" data-group-id="9399880971-1">)</span><span class="p">.</span></code></pre><h2 id="send-contact-requests" class="section-heading"><a href="#send-contact-requests" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Send Contact Requests</span></h2><p>Alice sends Bob a request:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">6&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">send_request</span><span class="p" data-group-id="5782450335-1">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="5782450335-1">)</span><span class="p">.</span></code></pre><p>List Bob's pending incoming requests:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">7&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">pending_requests_for</span><span class="p" data-group-id="0381525201-1">(</span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="0381525201-1">)</span><span class="p">.</span></code></pre><h2 id="approve-or-reject-requests" class="section-heading"><a href="#approve-or-reject-requests" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Approve Or Reject Requests</span></h2><p>Approve sender <code class="inline">alice</code> as recipient <code class="inline">bob</code>:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">8&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">approve_request</span><span class="p" data-group-id="7466491750-1">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;alice&quot;</span><span class="p" data-group-id="7466491750-1">)</span><span class="p">.</span></code></pre><p>Reject sender <code class="inline">alice</code> as recipient <code class="inline">bob</code>:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">9&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">reject_request</span><span class="p" data-group-id="7776812448-1">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;alice&quot;</span><span class="p" data-group-id="7776812448-1">)</span><span class="p">.</span></code></pre><h2 id="send-messages" class="section-heading"><a href="#send-messages" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Send Messages</span></h2><p>Simple send:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">10&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">send_message</span><span class="p" data-group-id="0693343797-1">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Hi Bob&quot;</span><span class="p" data-group-id="0693343797-1">)</span><span class="p">.</span></code></pre><p>Send with idempotency key:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">11&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">send_message</span><span class="p" data-group-id="9842316027-1">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Hi again&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;msg-001&quot;</span><span class="p" data-group-id="9842316027-1">)</span><span class="p">.</span></code></pre><h2 id="download-messages" class="section-heading"><a href="#download-messages" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Download Messages</span></h2><p>Bob downloads messages in conversation <code class="inline">(alice, bob)</code>:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">12&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">download_messages</span><span class="p" data-group-id="1189611415-1">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="mi">50</span><span class="p" data-group-id="1189611415-1">)</span><span class="p">.</span></code></pre><p><code class="inline">download_messages/4</code> consumes queued messages from storage for that reader.</p><h2 id="update-most-recently-read-marker" class="section-heading"><a href="#update-most-recently-read-marker" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Update Most Recently Read Marker</span></h2><p>Mark latest read for Bob in conversation with Alice:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">13&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">mark_latest_read</span><span class="p" data-group-id="6589005636-1">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;alice&quot;</span><span class="p" data-group-id="6589005636-1">)</span><span class="p">.</span></code></pre><p>Equivalent explicit 3-arg form:</p><pre><code class="makeup erlang" translate="no"><span class="gp unselectable">14&gt; </span><span class="nc">im_console</span><span class="p">:</span><span class="nf">mark_latest_read</span><span class="p" data-group-id="8441554548-1">(</span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="8441554548-1">)</span><span class="p">.</span></code></pre><p>Notes:</p><ul><li>The backend tracks read state at conversation level (<code class="inline">latest_read_at</code>), not per-message read timestamps.</li><li><code class="inline">mark_latest_read/*</code> updates that conversation-level marker.</li></ul><h2 id="direct-module-calls-without-helper" class="section-heading"><a href="#direct-module-calls-without-helper" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text">Direct Module Calls (Without Helper)</span></h2><p>If needed:</p><pre><code class="makeup erlang" translate="no"><span class="nc">im_users</span><span class="p">:</span><span class="nf">register</span><span class="p" data-group-id="8184990416-1">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Alice Chen&quot;</span><span class="p" data-group-id="8184990416-1">)</span><span class="p">.</span><span class="w">
+</span><span class="nc">im_requests</span><span class="p">:</span><span class="nf">send</span><span class="p" data-group-id="8184990416-2">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="8184990416-2">)</span><span class="p">.</span><span class="w">
+</span><span class="nc">im_messages</span><span class="p">:</span><span class="nf">send</span><span class="p" data-group-id="8184990416-3">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;hello&quot;</span><span class="p">,</span><span class="w"> </span><span class="ss">undefined</span><span class="p" data-group-id="8184990416-3">)</span><span class="p">.</span><span class="w">
+</span><span class="n">Key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">im_conversations</span><span class="p">:</span><span class="nf">key_for</span><span class="p" data-group-id="8184990416-4">(</span><span class="s">&quot;alice&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="8184990416-4">)</span><span class="p">.</span><span class="w">
+</span><span class="nc">im_messages</span><span class="p">:</span><span class="nf">mark_read</span><span class="p" data-group-id="8184990416-5">(</span><span class="n">Key</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bob&quot;</span><span class="p" data-group-id="8184990416-5">)</span><span class="p">.</span></code></pre>
+
+</div>
+
+<div class="bottom-actions" id="bottom-actions">
+  <div class="bottom-actions-item">
+
+      <a href="api.html" class="bottom-actions-button" rel="prev">
+        <span class="subheader">
+          ← Previous Page
+        </span>
+        <span class="title">
+api
+        </span>
+      </a>
+
+  </div>
+  <div class="bottom-actions-item">
+
+  </div>
+</div>
+    <footer class="footer">
+      <p>
+
+          <span class="line">
+            <a href="https://hex.pm/packages/im/0.1.0" class="footer-hex-package">Hex Package</a>
+
+            <a href="https://preview.hex.pm/preview/im/0.1.0">Hex Preview</a>
+
+              (<a href="https://preview.hex.pm/preview/im/0.1.0/show/docs/erlang-console-reference.md">current file</a>)
+
+          </span>
+
+        <span class="line">
+          <button class="a-main footer-button display-quick-switch" title="Search HexDocs packages">
+            Search HexDocs
+          </button>
+
+            <a href="im.epub" title="ePub version">
+              Download ePub version
+            </a>
+
+        </span>
+      </p>
+
+      <p class="built-using">
+        Built using
+        <a href="https://github.com/elixir-lang/ex_doc" title="ExDoc" target="_blank" rel="help noopener" translate="no">ExDoc</a> (v0.39.1) for the
+
+          <a href="https://erlang.org" title="Erlang" target="_blank" translate="no">Erlang programming language</a>
+
+      </p>
+
+    </footer>
+  </div>
+</main>
+</div>
+
+  </body>
+</html>
