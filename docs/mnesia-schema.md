@@ -12,7 +12,7 @@ The implementation uses `disc_copies` tables on local node (`node()`).
 - `contact_request` (`set`, indexes: `from_handle`, `to_handle`, `pair_key`)
   - attributes: `key`, `from_handle`, `to_handle`, `pair_key`, `status`, `created_at`, `updated_at`
 - `conversation` (`set`, key: `key`, indexes: `user_a_handle`, `user_b_handle`)
-  - attributes: `key`, `user_a_handle`, `user_b_handle`, `user_a_latest_delivered_at`, `user_a_latest_read_at`, `user_b_latest_delivered_at`, `user_b_latest_read_at`, `created_at`
+  - attributes: `key`, `user_a_handle`, `user_b_handle`, `user_a_latest_delivered_at`, `user_a_latest_received_at`, `user_a_latest_read_at`, `user_b_latest_delivered_at`, `user_b_latest_received_at`, `user_b_latest_read_at`, `created_at`
 - `message` (`ordered_set`, index: `conversation_key`)
   - attributes: `id`, `conversation_key`, `sender_handle`, `body`, `sent_at`, `client_msg_id`
 - `message_idempotency` (`set`)

@@ -19,8 +19,10 @@
     user_a_handle,
     user_b_handle,
     user_a_latest_delivered_at = undefined,
+    user_a_latest_received_at = undefined,
     user_a_latest_read_at = undefined,
     user_b_latest_delivered_at = undefined,
+    user_b_latest_received_at = undefined,
     user_b_latest_read_at = undefined,
     created_at
 }).

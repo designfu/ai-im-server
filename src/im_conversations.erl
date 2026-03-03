@@ -2,10 +2,10 @@
 
 -moduledoc """
 Conversation state keyed by sorted handle pair.
-Stores latest delivered/read timestamps per participant handle.
+Stores latest delivered/received/read timestamps per participant handle.
 """.
 
--export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/2, touch_read/3, key_for/2]).
+-export([ensure_for_pair/2, get_between/2, list_for_user/1, touch_delivery/2, touch_received/2, touch_read/3, key_for/2]).
 
 -include("im_records.hrl").
 
@@ -67,6 +67,10 @@ list_for_user(Handle) ->
 touch_delivery(ConversationKey, Handle) ->
     touch_timestamp(ConversationKey, Handle, delivery, now_ms()).
 
+-doc "Updates latest received timestamp for the specified participant handle.".
+touch_received(ConversationKey, Handle) ->
+    touch_timestamp(ConversationKey, Handle, received, now_ms()).
+
 -doc "Sets latest read timestamp for the specified participant handle.".
 touch_read(ConversationKey, Handle, ReadAt) ->
     touch_timestamp(ConversationKey, Handle, read, ReadAt).
@@ -78,8 +82,10 @@ touch_timestamp(ConversationKey, Handle, Kind, Timestamp) ->
             [#conversation{user_a_handle = A, user_b_handle = B} = Conversation] ->
                 Updated = case {Normalized, Kind} of
                     {A, delivery} -> Conversation#conversation{user_a_latest_delivered_at = Timestamp};
+                    {A, received} -> Conversation#conversation{user_a_latest_received_at = Timestamp};
                     {A, read} -> Conversation#conversation{user_a_latest_read_at = Timestamp};
                     {B, delivery} -> Conversation#conversation{user_b_latest_delivered_at = Timestamp};
+                    {B, received} -> Conversation#conversation{user_b_latest_received_at = Timestamp};
                     {B, read} -> Conversation#conversation{user_b_latest_read_at = Timestamp};
                     _ -> forbidden
                 end,
@@ -110,16 +116,20 @@ conversation_to_map(#conversation{key = Key,
                                   user_a_handle = HandleA,
                                   user_b_handle = HandleB,
                                   user_a_latest_delivered_at = UserALatestDeliveredAt,
+                                  user_a_latest_received_at = UserALatestReceivedAt,
                                   user_a_latest_read_at = UserALatestReadAt,
                                   user_b_latest_delivered_at = UserBLatestDeliveredAt,
+                                  user_b_latest_received_at = UserBLatestReceivedAt,
                                   user_b_latest_read_at = UserBLatestReadAt,
                                   created_at = CreatedAt}) ->
     #{conversation_key => Key,
       user_a_handle => HandleA,
       user_b_handle => HandleB,
       user_a_latest_delivered_at => UserALatestDeliveredAt,
+      user_a_latest_received_at => UserALatestReceivedAt,
       user_a_latest_read_at => UserALatestReadAt,
       user_b_latest_delivered_at => UserBLatestDeliveredAt,
+      user_b_latest_received_at => UserBLatestReceivedAt,
       user_b_latest_read_at => UserBLatestReadAt,
       created_at => CreatedAt}.
 

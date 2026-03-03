@@ -4,7 +4,7 @@
 - Single-server instant messaging backend with request-to-chat flow.
 - Handle-based registration, partial handle search, and profile management.
 - Direct 1:1 messaging only.
-- Conversation-level latest delivered/read timestamps.
+- Conversation-level latest delivered/received/read timestamps.
 - Download-consume inbox semantics for messages (single client per handle).
 - API simplicity over security for MVP.
 
@@ -32,7 +32,7 @@
 5. Backend creates/opens 1:1 conversation.
 6. Sender writes messages.
 7. Recipient downloads messages; downloaded rows are deleted from server message storage.
-8. Conversation timestamps track latest delivered/read signals.
+8. Conversation timestamps track latest delivered/received/read signals.
 
 ### Block Rules
 - Blocking prevents:
@@ -42,11 +42,12 @@
 - Applies if either side has blocked the other.
 
 ### Message Status Model
-- Per-message `delivered_at` / `read_at` is removed.
+- Per-message `delivered_at` / `received_at` / `read_at` is removed.
 - Conversation stores per-handle status:
-  - `user_a_latest_delivered_at`, `user_a_latest_read_at`
-  - `user_b_latest_delivered_at`, `user_b_latest_read_at`
+  - `user_a_latest_delivered_at`, `user_a_latest_received_at`, `user_a_latest_read_at`
+  - `user_b_latest_delivered_at`, `user_b_latest_received_at`, `user_b_latest_read_at`
 - Read updates are client-driven and use explicit timestamps.
+- Delivered/received updates are server-driven.
 - Conversation identity is the sorted pair of participating handles:
   - `conversation_key = {min(handle_a, handle_b), max(handle_a, handle_b)}`
 
@@ -65,4 +66,4 @@
 - Block rules stop profile access, requests, and messages.
 - Request/accept flow gates messaging.
 - Message download removes downloaded message rows.
-- Conversation-level latest delivered/read timestamps are updatable.
+- Conversation-level latest delivered/received/read timestamps are updatable.

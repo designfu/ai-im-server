@@ -57,7 +57,7 @@ download(ConversationKey, DownloaderHandle, Limit, BeforeMessageId) ->
                         end
                     end,
                     {atomic, Result} = mnesia:transaction(Fun),
-                    maybe_touch_delivery_timestamp(ConversationKey, Downloader, Result);
+                    maybe_touch_received_timestamp(ConversationKey, Downloader, Result);
                 _ ->
                     {error, user_not_found}
             end;
@@ -80,7 +80,7 @@ mark_read(ConversationKey, ReaderHandle, ReadAt) ->
                     case validate_mark_read_input(ConversationKey, Reader, ReadAt) of
                         ok ->
                             Result = im_conversations:touch_read(ConversationKey, Reader, ReadAt),
-                            maybe_notify_conversation_status(ConversationKey, Result),
+                            maybe_notify_message_read(ConversationKey, Reader, Result),
                             Result;
                         Error -> Error
                     end;
@@ -122,7 +122,8 @@ do_send(From, To, Body, ClientMsgId) ->
                     {error, not_allowed_no_accepted_request};
                 {ok, #{conversation_key := ConversationKey}} ->
                     Result = send_in_tx(ConversationKey, From, Body, ClientMsgId),
-                    maybe_notify_message(From, To, Result),
+                    maybe_touch_delivered_timestamp(ConversationKey, To, Result),
+                    maybe_notify_message_new(From, To, Result),
                     Result
             end
     end.
@@ -193,13 +194,19 @@ validate_mark_read_input(ConversationKey, Handle, ReadAt) when is_integer(ReadAt
 validate_mark_read_input(_, _, _) ->
     {error, invalid_timestamp}.
 
-maybe_touch_delivery_timestamp(_ConversationKey, _Downloader, {ok, []} = Result) ->
+maybe_touch_received_timestamp(_ConversationKey, _Downloader, {ok, []} = Result) ->
     Result;
-maybe_touch_delivery_timestamp(ConversationKey, Downloader, {ok, Messages}) when is_list(Messages) ->
-    Delivery = im_conversations:touch_delivery(ConversationKey, Downloader),
-    maybe_notify_conversation_status(ConversationKey, Delivery),
+maybe_touch_received_timestamp(ConversationKey, Downloader, {ok, Messages}) when is_list(Messages) ->
+    Received = im_conversations:touch_received(ConversationKey, Downloader),
+    maybe_notify_message_received(ConversationKey, Downloader, Received),
     {ok, Messages};
-maybe_touch_delivery_timestamp(_ConversationKey, _Downloader, Error) ->
+maybe_touch_received_timestamp(_ConversationKey, _Downloader, Error) ->
+    Error.
+
+maybe_touch_delivered_timestamp(ConversationKey, RecipientHandle, {ok, _Message} = Result) ->
+    _Delivery = im_conversations:touch_delivery(ConversationKey, RecipientHandle),
+    Result;
+maybe_touch_delivered_timestamp(_ConversationKey, _RecipientHandle, Error) ->
     Error.
 
 maybe_existing_idempotent(_, undefined) ->
@@ -274,9 +281,9 @@ normalize_pair(A, B) ->
 now_ms() ->
     erlang:system_time(millisecond).
 
-maybe_notify_message(_From, _To, {error, _}) ->
+maybe_notify_message_new(_From, _To, {error, _}) ->
     ok;
-maybe_notify_message(From, To, {ok, Message}) ->
+maybe_notify_message_new(From, To, {ok, Message}) ->
     Payload = #{
         message_id => maps:get(message_id, Message),
         conversation_key => maps:get(conversation_key, Message),
@@ -285,24 +292,33 @@ maybe_notify_message(From, To, {ok, Message}) ->
         to_handle => To
     },
     im_ws_hub:notify_handle(To, <<"message_new">>, Payload);
-maybe_notify_message(_, _, _) ->
+maybe_notify_message_new(_, _, _) ->
     ok.
 
-maybe_notify_conversation_status(ConversationKey, {ok, _Conversation}) ->
-    {HandleA, HandleB} = handles_from_key(ConversationKey),
-    Base = #{conversation_key => ConversationKey},
-    im_ws_hub:notify_handle(
-        HandleA,
-        <<"conversation_status_updated">>,
-        Base#{handle => HandleB}
-    ),
-    im_ws_hub:notify_handle(
-        HandleB,
-        <<"conversation_status_updated">>,
-        Base#{handle => HandleA}
-    );
-maybe_notify_conversation_status(_, _) ->
+maybe_notify_message_received(_ConversationKey, _Downloader, {error, _}) ->
+    ok;
+maybe_notify_message_received(ConversationKey, Downloader, {ok, _Conversation}) ->
+    Sender = other_participant(ConversationKey, Downloader),
+    Payload = #{conversation_key => ConversationKey, handle => Downloader},
+    im_ws_hub:notify_handle(Sender, <<"message_received">>, Payload);
+maybe_notify_message_received(_, _, _) ->
+    ok.
+
+maybe_notify_message_read(_ConversationKey, _Reader, {error, _}) ->
+    ok;
+maybe_notify_message_read(ConversationKey, Reader, {ok, _Conversation}) ->
+    Other = other_participant(ConversationKey, Reader),
+    Payload = #{conversation_key => ConversationKey, handle => Reader},
+    im_ws_hub:notify_handle(Other, <<"message_read">>, Payload);
+maybe_notify_message_read(_, _, _) ->
     ok.
 
 handles_from_key({A, B}) ->
     {A, B}.
+
+other_participant(ConversationKey, Handle) ->
+    {A, B} = handles_from_key(ConversationKey),
+    case Handle of
+        A -> B;
+        _ -> A
+    end.

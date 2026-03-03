@@ -414,8 +414,10 @@ Success `200`:
     "user_a_handle": "alice",
     "user_b_handle": "bob",
     "user_a_latest_delivered_at": 1770000000500,
+    "user_a_latest_received_at": 1770000000700,
     "user_a_latest_read_at": 1770000000900,
     "user_b_latest_delivered_at": 1770000000800,
+    "user_b_latest_received_at": 1770000000950,
     "user_b_latest_read_at": 1770000000999,
     "created_at": 1770000000001
   }
@@ -456,7 +458,7 @@ Success `200`:
 Notes:
 - only messages not sent by downloader are returned
 - returned messages are deleted from message storage
-- on non-empty result, downloader's per-handle delivered timestamp is advanced
+- on non-empty result, downloader's per-handle received timestamp is advanced
 
 Errors:
 - `400 missing_fields`
@@ -487,14 +489,18 @@ Success `200`:
   "user_a_handle": "alice",
   "user_b_handle": "bob",
   "user_a_latest_delivered_at": 1770000000500,
+  "user_a_latest_received_at": 1770000000700,
   "user_a_latest_read_at": 1770000000900,
   "user_b_latest_delivered_at": 1770000000800,
+  "user_b_latest_received_at": 1770000000950,
   "user_b_latest_read_at": 1770000000999,
   "created_at": 1770000000001
 }
 ```
 
 Notes:
+- `delivered_at` is server timestamp when message is accepted by server
+- `received_at` is server timestamp when messages are downloaded by that handle
 - only `reader_handle` read timestamp is updated by this endpoint
 - other participant read timestamp remains unchanged
 
@@ -529,13 +535,15 @@ Supported pushed `type` values:
 - `request_received`
 - `request_updated`
 - `message_new`
-- `conversation_status_updated`
+- `message_received`
+- `message_read`
 
 `payload.handle` semantics:
 - `request_received`: request initiator handle
 - `request_updated`: other participant handle
 - `message_new`: sender handle (conversation partner)
-- `conversation_status_updated`: other participant handle
+- `message_received`: handle that downloaded messages
+- `message_read`: handle that marked conversation as read
 
 Notification payloads are intentionally minimal; fetch full details via HTTP.
 
@@ -594,13 +602,24 @@ Examples:
 }
 ```
 
-`conversation_status_updated`
+`message_received`
 ```json
 {
-  "type": "conversation_status_updated",
+  "type": "message_received",
   "payload": {
     "conversation_key": ["alice", "bob"],
-    "handle": "alice"
+    "handle": "bob"
+  }
+}
+```
+
+`message_read`
+```json
+{
+  "type": "message_read",
+  "payload": {
+    "conversation_key": ["alice", "bob"],
+    "handle": "bob"
   }
 }
 ```

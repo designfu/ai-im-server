@@ -40,8 +40,10 @@ Constraints:
 - `user_a_handle`
 - `user_b_handle`
 - `user_a_latest_delivered_at` (nullable)
+- `user_a_latest_received_at` (nullable)
 - `user_a_latest_read_at` (nullable)
 - `user_b_latest_delivered_at` (nullable)
+- `user_b_latest_received_at` (nullable)
 - `user_b_latest_read_at` (nullable)
 - `created_at`
 
@@ -50,6 +52,8 @@ Rules:
 - One conversation per unordered handle pair.
 - Key format: `{min(handle_a, handle_b), max(handle_a, handle_b)}`.
 - Read markers are updated with client-provided timestamps.
+- Delivered markers are server-set when a message is accepted.
+- Received markers are server-set when a client downloads messages.
 
 ### Message
 - `id`: monotonic integer
