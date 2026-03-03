@@ -17,7 +17,7 @@
 ### High-Level Architecture
 - Transport:
   - HTTP JSON for request/response operations.
-  - WebSocket for realtime push events.
+  - WebSocket for realtime push events/notifications only.
 - Runtime:
   - Erlang/OTP supervision tree.
   - Bounded-context modules for users, blocks, requests, conversations, messages.

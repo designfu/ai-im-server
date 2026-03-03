@@ -1,0 +1,8 @@
+## Name of the node
+-sname im
+
+## Cookie for distributed erlang
+-setcookie im
+
+## This is now the default as of OTP-26
++C multi_time_warp

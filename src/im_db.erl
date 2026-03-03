@@ -42,5 +42,19 @@ ensure_table(Name, Type, Attributes, Indexes) ->
         {disc_copies, [node()]}
     ]) of
         {atomic, ok} -> ok;
-        {aborted, {already_exists, Name}} -> ok
+        {aborted, {already_exists, Name}} -> ok;
+        {aborted, {bad_type, Name, disc_copies, _Node}} ->
+            ensure_table_ram_copy(Name, Type, Attributes, Indexes)
+    end.
+
+ensure_table_ram_copy(Name, Type, Attributes, Indexes) ->
+    case mnesia:create_table(Name, [
+        {type, Type},
+        {attributes, Attributes},
+        {index, Indexes},
+        {ram_copies, [node()]}
+    ]) of
+        {atomic, ok} -> ok;
+        {aborted, {already_exists, Name}} -> ok;
+        {aborted, _Reason} -> ok
     end.

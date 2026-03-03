@@ -25,6 +25,7 @@ respond(RequestId, ActorHandle, Action) ->
                 end
             end,
             {atomic, Result} = mnesia:transaction(Fun),
+            maybe_notify_request_updated(RequestId, Result),
             Result;
         {error, not_found} ->
             {error, user_not_found}
@@ -67,7 +68,10 @@ maybe_create_request(FromUser, ToUser) ->
                 false ->
                     case im_conversations:get_between(FromHandle, ToHandle) of
                         {ok, _} -> {error, already_contacts};
-                        {error, not_found} -> create_pending_or_auto_accept(FromUserId, ToUserId)
+                        {error, not_found} ->
+                            Result = create_pending_or_auto_accept(FromUserId, ToUserId),
+                            maybe_notify_request_created(Result, FromHandle, ToHandle),
+                            Result
                     end
             end
     end.
@@ -191,3 +195,36 @@ request_to_map(#contact_request{id = Id, from_user_id = FromUserId, to_user_id =
 
 now_ms() ->
     erlang:system_time(millisecond).
+
+maybe_notify_request_created({ok, #{status := pending} = Data}, FromHandle, ToHandle) ->
+    Payload = Data#{from_handle => FromHandle, to_handle => ToHandle},
+    im_ws_hub:notify_handle(ToHandle, <<"request_received">>, Payload);
+maybe_notify_request_created({ok, #{status := accepted} = Data}, FromHandle, ToHandle) ->
+    Payload = Data#{from_handle => FromHandle, to_handle => ToHandle},
+    im_ws_hub:notify_handles([FromHandle, ToHandle], <<"request_updated">>, Payload);
+maybe_notify_request_created(_, _, _) ->
+    ok.
+
+maybe_notify_request_updated(RequestId, {ok, Data}) ->
+    case request_handles(RequestId) of
+        {ok, FromHandle, ToHandle} ->
+            Payload = Data#{request_id => RequestId, from_handle => FromHandle, to_handle => ToHandle},
+            im_ws_hub:notify_handles([FromHandle, ToHandle], <<"request_updated">>, Payload);
+        _ ->
+            ok
+    end;
+maybe_notify_request_updated(_RequestId, _) ->
+    ok.
+
+request_handles(RequestId) ->
+    case mnesia:dirty_read(contact_request, RequestId) of
+        [#contact_request{from_user_id = FromUserId, to_user_id = ToUserId}] ->
+            case {im_users:get_by_id(FromUserId), im_users:get_by_id(ToUserId)} of
+                {{ok, #{handle := FromHandle}}, {ok, #{handle := ToHandle}}} ->
+                    {ok, FromHandle, ToHandle};
+                _ ->
+                    error
+            end;
+        _ ->
+            error
+    end.

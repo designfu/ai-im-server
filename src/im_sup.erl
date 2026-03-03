@@ -7,4 +7,22 @@ start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
 
 init([]) ->
-    {ok, {{one_for_one, 5, 10}, []}}.
+    Children = [
+        #{
+            id => im_ws_hub,
+            start => {im_ws_hub, start_link, []},
+            restart => permanent,
+            shutdown => 5000,
+            type => worker,
+            modules => [im_ws_hub]
+        },
+        #{
+            id => im_http_listener,
+            start => {im_http_listener, start_link, []},
+            restart => permanent,
+            shutdown => 5000,
+            type => worker,
+            modules => [im_http_listener]
+        }
+    ],
+    {ok, {{one_for_one, 5, 10}, Children}}.

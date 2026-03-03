@@ -1,0 +1,9 @@
+{application, im,
+ [
+  {description, "Instant messaging backend"},
+  {vsn, "0.1.0"},
+  {registered, []},
+  {mod, {im_app, []}},
+  {applications, [kernel, stdlib, mnesia, cowboy, jsx]},
+  {env, [{port, 8080}]}
+ ]}.

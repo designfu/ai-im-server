@@ -1,7 +1,7 @@
 -module(im_users).
 -compile({no_auto_import, [register/2]}).
 
--export([register/1, register/2, update_profile/2, get_by_handle/1, get_profile/2, search/3]).
+-export([register/1, register/2, update_profile/2, get_by_handle/1, get_by_id/1, get_profile/2, search/3]).
 
 -include("im_records.hrl").
 
@@ -43,6 +43,16 @@ get_by_handle(Handle) ->
     Normalized = normalize_handle(Handle),
     Fun = fun() ->
         case mnesia:index_read(user, Normalized, #user.handle) of
+            [User] -> {ok, user_to_map(User)};
+            [] -> {error, not_found}
+        end
+    end,
+    {atomic, Result} = mnesia:transaction(Fun),
+    Result.
+
+get_by_id(UserId) ->
+    Fun = fun() ->
+        case mnesia:read(user, UserId, read) of
             [User] -> {ok, user_to_map(User)};
             [] -> {error, not_found}
         end

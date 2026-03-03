@@ -49,7 +49,10 @@ mark_read(ConversationKey, ReaderHandle) ->
     case im_users:get_by_handle(ReaderHandle) of
         {ok, #{user_id := ReaderUserId}} ->
             case validate_conversation_access_outside_tx(ConversationKey, ReaderUserId) of
-                ok -> im_conversations:touch_read(ConversationKey);
+                ok ->
+                    Result = im_conversations:touch_read(ConversationKey),
+                    maybe_notify_conversation_status(ConversationKey, Result),
+                    Result;
                 Error -> Error
             end;
         {error, not_found} ->
@@ -72,7 +75,9 @@ do_send(FromUser, ToUser, Body, ClientMsgId) ->
                 {error, not_found} ->
                     {error, not_allowed_no_accepted_request};
                 {ok, #{conversation_key := ConversationKey}} ->
-                    send_in_tx(ConversationKey, FromUserId, Body, ClientMsgId)
+                    Result = send_in_tx(ConversationKey, FromUserId, Body, ClientMsgId),
+                    maybe_notify_message(FromHandle, ToHandle, Result),
+                    Result
             end
     end.
 
@@ -140,7 +145,8 @@ validate_conversation_access_outside_tx(ConversationKey, UserId) ->
 maybe_touch_delivery_timestamp(_ConversationKey, {ok, []} = Result) ->
     Result;
 maybe_touch_delivery_timestamp(ConversationKey, {ok, Messages}) when is_list(Messages) ->
-    _ = im_conversations:touch_delivery(ConversationKey),
+    Delivery = im_conversations:touch_delivery(ConversationKey),
+    maybe_notify_conversation_status(ConversationKey, Delivery),
     {ok, Messages};
 maybe_touch_delivery_timestamp(_ConversationKey, Error) ->
     Error.
@@ -209,3 +215,21 @@ to_binary(Value) when is_list(Value) -> unicode:characters_to_binary(Value).
 
 now_ms() ->
     erlang:system_time(millisecond).
+
+maybe_notify_message(_FromHandle, _ToHandle, {error, _}) ->
+    ok;
+maybe_notify_message(FromHandle, ToHandle, {ok, Message}) ->
+    Payload = Message#{from_handle => FromHandle, to_handle => ToHandle},
+    im_ws_hub:notify_handle(ToHandle, <<"message_new">>, Payload);
+maybe_notify_message(_FromHandle, _ToHandle, _) ->
+    ok.
+
+maybe_notify_conversation_status(ConversationKey, {ok, Conversation}) ->
+    {HandleA, HandleB} = handles_from_key(ConversationKey),
+    Payload = Conversation#{conversation_key => ConversationKey},
+    im_ws_hub:notify_handles([HandleA, HandleB], <<"conversation_status_updated">>, Payload);
+maybe_notify_conversation_status(_ConversationKey, _) ->
+    ok.
+
+handles_from_key({A, B}) ->
+    {A, B}.

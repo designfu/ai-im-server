@@ -211,7 +211,20 @@ Conversation entry includes:
 Endpoint:
 - `GET /ws?handle=<handle>`
 
-Server events:
+WebSocket is push-only for notifications/events.
+- Mutating/read operations stay on HTTP API.
+- Client may send only heartbeat `ping` text and will receive `pong`.
+
+Push envelope format:
+```json
+{
+  "type": "message_new",
+  "payload": { "...": "..." }
+}
+```
+
+Supported pushed event `type` values:
+- `welcome`
 - `request_received`
 - `request_updated`
 - `message_new`
