@@ -172,6 +172,7 @@ message_for(Code) -> erlang:atom_to_binary(Code, utf8).
 
 status_for_error(Code) when Code =:= blocked;
                            Code =:= not_recipient;
+                           Code =:= not_initiator;
                            Code =:= forbidden;
                            Code =:= not_allowed_no_accepted_request ->
     403;

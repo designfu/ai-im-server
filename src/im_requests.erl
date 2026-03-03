@@ -48,14 +48,15 @@ respond(FromHandle, ToHandle, ActorHandle, Action) ->
                         {error, not_found};
                     [#contact_request{status = Status}] when Status =/= pending ->
                         {error, invalid_state};
-                    [#contact_request{to_handle = ToReq}] when ToReq =/= Actor ->
-                        {error, not_recipient};
                     [Request] ->
-                        apply_action(Request, Action)
+                        case actor_allowed(Request, Actor, Action) of
+                            ok -> apply_action(Request, Action);
+                            Error -> Error
+                        end
                 end
             end,
             {atomic, Result} = mnesia:transaction(Fun),
-            maybe_notify_request_updated({From, To}, Result),
+            maybe_notify_request_updated({From, To}, Action, Result),
             Result;
         _ ->
             {error, user_not_found}
@@ -148,6 +149,17 @@ apply_action(Request, cancel) ->
 apply_action(_, _) ->
     {error, invalid_action}.
 
+actor_allowed(#contact_request{from_handle = From}, Actor, cancel) ->
+    case Actor =:= From of
+        true -> ok;
+        false -> {error, not_initiator}
+    end;
+actor_allowed(#contact_request{to_handle = To}, Actor, _Action) ->
+    case Actor =:= To of
+        true -> ok;
+        false -> {error, not_recipient}
+    end.
+
 involves_handle(#contact_request{from_handle = From, to_handle = To}, Handle) ->
     From =:= Handle orelse To =:= Handle.
 
@@ -186,9 +198,12 @@ maybe_notify_request_created({ok, #{status := accepted} = Data}, From, To) ->
 maybe_notify_request_created(_, _, _) ->
     ok.
 
-maybe_notify_request_updated({From, To}, {ok, Data}) ->
+maybe_notify_request_updated({From, To}, cancel, {ok, Data}) ->
+    Base = maps:without([status], Data),
+    im_ws_hub:notify_handle(To, <<"request_updated">>, Base#{handle => From});
+maybe_notify_request_updated({From, To}, _Action, {ok, Data}) ->
     maybe_notify_request_updated_pair(Data, From, To);
-maybe_notify_request_updated(_, _) ->
+maybe_notify_request_updated(_, _, _) ->
     ok.
 
 maybe_notify_request_updated_pair(Data, From, To) ->

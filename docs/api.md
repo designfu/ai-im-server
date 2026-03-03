@@ -55,6 +55,7 @@ All non-2xx responses use:
 - `403`
   - `blocked`
   - `not_recipient`
+  - `not_initiator`
   - `forbidden`
   - `not_allowed_no_accepted_request`
 - `404`
@@ -336,6 +337,9 @@ Request body fields:
 - `actor_handle` (required, string)
 - `action` (required, enum)
   - allowed: `accept`, `reject`, `cancel`
+  - actor rules:
+    - `accept`/`reject`: actor must be request recipient (`to_handle`)
+    - `cancel`: actor must be request initiator (`from_handle`)
 
 Request example:
 ```json
@@ -387,6 +391,7 @@ Errors:
 - `404 user_not_found`
 - `404 not_found`
 - `403 not_recipient`
+- `403 not_initiator`
 - `409 invalid_state`
 
 ### Send Message
@@ -572,7 +577,7 @@ Supported pushed `type` values:
 
 `payload.handle` semantics:
 - `request_received`: request initiator handle
-- `request_updated`: other participant handle (event delivered to request initiator only)
+- `request_updated`: other participant handle (`accept`/`reject` delivered to initiator, `cancel` delivered to recipient)
 - `message_new`: sender handle (conversation partner)
 - `message_received`: handle that downloaded messages
 - `message_read`: handle that marked conversation as read
@@ -629,6 +634,7 @@ Examples:
   }
 }
 ```
+
 
 `message_new`
 ```json
