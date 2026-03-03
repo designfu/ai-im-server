@@ -18,12 +18,94 @@ Base path: `/api/v1`
 - `GET /api/v1/conversations/:handle_a/:handle_b/download`
 - `POST /api/v1/conversations/:handle_a/:handle_b/read`
 
-Any other method on these routes returns `405 invalid_method`.
+Any unsupported method for a valid route returns `405` with:
+```json
+{
+  "error": {
+    "code": "invalid_method",
+    "message": "Invalid HTTP method"
+  }
+}
+```
+
+### Common Error Envelope
+All non-2xx responses use:
+```json
+{
+  "error": {
+    "code": "<error_code>",
+    "message": "<message>"
+  }
+}
+```
+
+### Error Codes By Status
+- `400`:
+  - `invalid_json`
+  - `missing_fields`
+  - `invalid_handle`
+  - `invalid_full_name`
+  - `body_too_long`
+  - `empty_body`
+  - `invalid_body`
+  - `invalid_action`
+  - `invalid_target`
+- `403`:
+  - `blocked`
+  - `not_recipient`
+  - `forbidden`
+  - `not_allowed_no_accepted_request`
+- `404`:
+  - `not_found`
+  - `user_not_found`
+  - `requester_not_found`
+- `409`:
+  - `handle_taken`
+  - `request_exists`
+  - `already_contacts`
+  - `invalid_state`
+- `500`:
+  - `internal_error`
+
+### Enumerated Values
+- Request `action`:
+  - `accept`
+  - `reject`
+  - `cancel`
+- Request `status` (response values):
+  - `pending`
+  - `accepted`
+  - `rejected`
+  - `canceled`
+- Message `status` (response values):
+  - `sent`
+
+## Endpoints
+
+### Health
+`GET /health`
+
+Success `200`:
+```json
+{ "status": "ok" }
+```
 
 ### Register User
 `POST /users/register`
 
-Request:
+Request body:
+- `handle` (required, string)
+- `full_name` (optional, string, defaults to empty)
+
+Handle constraints:
+- charset: `a-z A-Z 0-9 _ .`
+- length: `3..32`
+- unique case-insensitive
+
+Full name constraints:
+- max 80 bytes
+
+Request example:
 ```json
 { "handle": "alice", "full_name": "Alice Chen" }
 ```
@@ -34,6 +116,7 @@ Success `201`:
 ```
 
 Errors:
+- `400 invalid_json`
 - `400 invalid_handle`
 - `400 invalid_full_name`
 - `409 handle_taken`
@@ -41,7 +124,13 @@ Errors:
 ### Update Profile
 `PATCH /users/:handle/profile`
 
-Request:
+Path params:
+- `handle` (required, string)
+
+Request body:
+- `full_name` (required, string)
+
+Request example:
 ```json
 { "full_name": "Alice C." }
 ```
@@ -52,11 +141,19 @@ Success `200`:
 ```
 
 Errors:
-- `404 not_found`
+- `400 invalid_json`
 - `400 invalid_full_name`
+- `404 not_found`
 
-### Get Profile by Handle
-`GET /users/by-handle/:handle?requester_handle=alice`
+### Get User/Profile By Handle
+`GET /users/by-handle/:handle`
+
+Path params:
+- `handle` (required, string)
+
+Query params:
+- `requester_handle` (optional, string)
+  - if provided, profile access is checked against blocking rules
 
 Success `200`:
 ```json
@@ -64,11 +161,17 @@ Success `200`:
 ```
 
 Errors:
-- `404 not_found`
 - `403 blocked`
+- `404 requester_not_found`
+- `404 not_found`
 
-### Search Handles (Partial Match)
-`GET /users/search?requester_handle=alice&q=bo&limit=20`
+### Search Handles
+`GET /users/search`
+
+Query params:
+- `requester_handle` (required, string)
+- `q` (optional, string, default empty; partial handle match)
+- `limit` (optional, integer, default `20`; minimum effective value `1`)
 
 Success `200`:
 ```json
@@ -77,14 +180,18 @@ Success `200`:
 ]
 ```
 
-Notes:
-- `q` is case-insensitive partial match over handle.
-- Blocked users are excluded both directions.
+Errors:
+- `400 missing_fields` (when `requester_handle` missing)
+- `404 requester_not_found`
 
 ### Block User
 `POST /blocks`
 
-Request:
+Request body:
+- `blocker_handle` (required, string)
+- `blocked_handle` (required, string)
+
+Request example:
 ```json
 { "blocker_handle": "alice", "blocked_handle": "bob" }
 ```
@@ -94,10 +201,19 @@ Success `200`:
 { "status": "blocked" }
 ```
 
+Errors:
+- `400 invalid_json`
+- `400 invalid_target`
+- `404 user_not_found`
+
 ### Unblock User
 `DELETE /blocks`
 
-Request:
+Request body:
+- `blocker_handle` (required, string)
+- `blocked_handle` (required, string)
+
+Request example:
 ```json
 { "blocker_handle": "alice", "blocked_handle": "bob" }
 ```
@@ -107,10 +223,18 @@ Success `200`:
 { "status": "unblocked" }
 ```
 
+Errors:
+- `400 invalid_json`
+- `404 user_not_found`
+
 ### Send Contact Request
 `POST /requests`
 
-Request:
+Request body:
+- `from_handle` (required, string)
+- `to_handle` (required, string)
+
+Request example:
 ```json
 { "from_handle": "alice", "to_handle": "bob" }
 ```
@@ -121,16 +245,22 @@ Success `201`:
 ```
 
 Errors:
+- `400 invalid_target`
 - `404 user_not_found`
+- `403 blocked`
 - `409 request_exists`
 - `409 already_contacts`
-- `403 blocked`
 
-### List Contact Requests
-`GET /requests?handle=alice`
+### List Requests (All)
+`GET /requests`
 
-Returns all requests involving the handle (incoming and outgoing, all statuses).
-Request objects include `from_handle` and `to_handle` (not user IDs).
+Query params:
+- `handle` (required, string)
+
+Notes:
+- returns all requests involving the handle
+- includes incoming + outgoing, all statuses
+- response uses `from_handle` / `to_handle` (no user ids)
 
 Success `200`:
 ```json
@@ -155,17 +285,26 @@ Success `200`:
 ```
 
 Errors:
+- `400 missing_fields`
 - `404 user_not_found`
 
-### Respond to Request
+### Respond To Request
 `POST /requests/:request_id/respond`
 
-Request:
+Path params:
+- `request_id` (required, integer)
+
+Request body:
+- `actor_handle` (required, string)
+- `action` (required, enum)
+  - allowed values: `accept`, `reject`, `cancel`
+
+Request example:
 ```json
 { "actor_handle": "bob", "action": "accept" }
 ```
 
-Success `200`:
+Success `200` (`accept`):
 ```json
 {
   "request_id": 10,
@@ -174,14 +313,36 @@ Success `200`:
 }
 ```
 
+Success `200` (`reject` or `cancel`):
+```json
+{
+  "request_id": 10,
+  "from_handle": "alice",
+  "to_handle": "bob",
+  "status": "rejected",
+  "created_at": 1770000000100,
+  "updated_at": 1770000000900
+}
+```
+
 Errors:
+- `400 invalid_json`
+- `400 invalid_action`
+- `404 user_not_found`
+- `404 not_found`
 - `403 not_recipient`
 - `409 invalid_state`
 
 ### Send Message
 `POST /messages`
 
-Request:
+Request body:
+- `from_handle` (required, string)
+- `to_handle` (required, string)
+- `body` (required, string)
+- `client_msg_id` (optional, string)
+
+Request example:
 ```json
 {
   "from_handle": "alice",
@@ -196,18 +357,60 @@ Success `201`:
 {
   "message_id": 901,
   "conversation_key": ["alice", "bob"],
-  "status": "sent",
-  "sent_at": 1770000000123
+  "sender_user_id": 1,
+  "body": "Hi",
+  "sent_at": 1770000000123,
+  "client_msg_id": "a1b2c3",
+  "status": "sent"
 }
 ```
 
 Errors:
-- `403 not_allowed_no_accepted_request`
-- `403 blocked`
+- `400 invalid_json`
+- `400 invalid_body`
+- `400 empty_body`
 - `400 body_too_long`
+- `404 user_not_found`
+- `403 blocked`
+- `403 not_allowed_no_accepted_request`
 
-### Download Conversation Messages (Consumes Queue)
-`GET /conversations/:handle_a/:handle_b/download?handle=bob&limit=50&before=<message_id>`
+### List Conversations
+`GET /conversations`
+
+Query params:
+- `handle` (required, string)
+
+Success `200`:
+```json
+[
+  {
+    "conversation_key": ["alice", "bob"],
+    "user_a_id": 1,
+    "user_b_id": 2,
+    "user_a_handle": "alice",
+    "user_b_handle": "bob",
+    "latest_delivered_at": 1770000000500,
+    "latest_read_at": 1770000000999,
+    "created_at": 1770000000001
+  }
+]
+```
+
+Errors:
+- `400 missing_fields`
+- `404 user_not_found`
+
+### Download Conversation Messages
+`GET /conversations/:handle_a/:handle_b/download`
+
+Path params:
+- `handle_a` (required, string)
+- `handle_b` (required, string)
+
+Query params:
+- `handle` (required, string; downloader handle)
+- `limit` (optional, integer, default `50`; minimum effective value `1`)
+- `before` (optional, integer message id)
 
 Success `200`:
 ```json
@@ -218,20 +421,33 @@ Success `200`:
     "sender_user_id": 1,
     "body": "Hi",
     "sent_at": 1770000000123,
+    "client_msg_id": "a1b2c3",
     "status": "sent"
   }
 ]
 ```
 
 Notes:
-- Returns messages for the downloader and removes returned message rows from server storage.
-- One client per handle is assumed.
-- On successful non-empty download, conversation `latest_delivered_at` is updated.
+- returned messages are removed from storage
+- only messages not sent by downloader are returned
+
+Errors:
+- `400 missing_fields`
+- `404 user_not_found`
+- `404 not_found`
+- `403 forbidden`
 
 ### Mark Conversation Read
 `POST /conversations/:handle_a/:handle_b/read`
 
-Request:
+Path params:
+- `handle_a` (required, string)
+- `handle_b` (required, string)
+
+Request body:
+- `reader_handle` (required, string)
+
+Request example:
 ```json
 { "reader_handle": "bob" }
 ```
@@ -240,28 +456,34 @@ Success `200`:
 ```json
 {
   "conversation_key": ["alice", "bob"],
-  "latest_read_at": 1770000000999
+  "user_a_id": 1,
+  "user_b_id": 2,
+  "user_a_handle": "alice",
+  "user_b_handle": "bob",
+  "latest_delivered_at": 1770000000500,
+  "latest_read_at": 1770000000999,
+  "created_at": 1770000000001
 }
 ```
 
-### List Conversations
-`GET /conversations?handle=alice`
+Errors:
+- `400 invalid_json`
+- `404 user_not_found`
+- `404 not_found`
+- `403 forbidden`
 
-Conversation entry includes:
-- `conversation_key` (sorted pair of handles)
-- `latest_delivered_at`
-- `latest_read_at`
-
-## WebSocket Realtime
+## WebSocket Realtime (Push-Only)
 
 Endpoint:
 - `GET /ws?handle=<handle>`
 
-WebSocket is push-only for notifications/events.
-- Mutating/read operations stay on HTTP API.
-- Client may send only heartbeat `ping` text and will receive `pong`.
+Rules:
+- query `handle` is required
+- client request messages are not supported (except text `ping` heartbeat)
+- server replies to `ping` with `pong`
+- all operational reads/writes happen via HTTP API
 
-Push envelope format:
+Push envelope:
 ```json
 {
   "type": "message_new",
@@ -269,23 +491,22 @@ Push envelope format:
 }
 ```
 
-Supported pushed event `type` values:
+Supported pushed `type` values:
 - `welcome`
 - `request_received`
 - `request_updated`
 - `message_new`
 - `conversation_status_updated`
 
-`payload.handle` semantics:
+`payload.handle` value:
 - `request_received`: request initiator handle
-- `request_updated`: the other participant handle
-- `message_new`: conversation partner (sender) handle
-- `conversation_status_updated`: conversation partner handle
+- `request_updated`: other participant handle
+- `message_new`: sender handle (conversation partner)
+- `conversation_status_updated`: other participant handle
 
-Notification payloads are intentionally minimal. Use HTTP API reads to fetch full
-details (message body/timestamps, request status, conversation read/delivered timestamps).
+Notification payloads are intentionally minimal; fetch full detail with HTTP.
 
-Example payloads:
+Examples:
 
 `request_received`
 ```json
