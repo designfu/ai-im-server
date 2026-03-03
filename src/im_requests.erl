@@ -1,6 +1,6 @@
 -module(im_requests).
 
--export([send/2, respond/3, list_for_user/3]).
+-export([send/2, respond/3, list_for_user/1, list_for_user/3]).
 
 -include("im_records.hrl").
 
@@ -52,6 +52,9 @@ list_for_user(Handle, Direction, Status) ->
         {error, not_found} ->
             {error, user_not_found}
     end.
+
+list_for_user(Handle) ->
+    list_for_user(Handle, both, any).
 
 maybe_create_request(FromUser, ToUser) ->
     #{user_id := FromUserId} = FromUser,
@@ -197,24 +200,41 @@ now_ms() ->
     erlang:system_time(millisecond).
 
 maybe_notify_request_created({ok, #{status := pending} = Data}, FromHandle, ToHandle) ->
-    Payload = Data#{from_handle => FromHandle, to_handle => ToHandle},
+    RequestId = maps:get(request_id, Data),
+    Payload = #{
+        request_id => RequestId,
+        handle => FromHandle,
+        from_handle => FromHandle,
+        to_handle => ToHandle
+    },
     im_ws_hub:notify_handle(ToHandle, <<"request_received">>, Payload);
 maybe_notify_request_created({ok, #{status := accepted} = Data}, FromHandle, ToHandle) ->
-    Payload = Data#{from_handle => FromHandle, to_handle => ToHandle},
-    im_ws_hub:notify_handles([FromHandle, ToHandle], <<"request_updated">>, Payload);
+    maybe_notify_request_updated_pair(Data, FromHandle, ToHandle);
 maybe_notify_request_created(_, _, _) ->
     ok.
 
 maybe_notify_request_updated(RequestId, {ok, Data}) ->
     case request_handles(RequestId) of
         {ok, FromHandle, ToHandle} ->
-            Payload = Data#{request_id => RequestId, from_handle => FromHandle, to_handle => ToHandle},
-            im_ws_hub:notify_handles([FromHandle, ToHandle], <<"request_updated">>, Payload);
+            maybe_notify_request_updated_pair(Data#{request_id => RequestId}, FromHandle, ToHandle);
         _ ->
             ok
     end;
 maybe_notify_request_updated(_RequestId, _) ->
     ok.
+
+maybe_notify_request_updated_pair(Data, FromHandle, ToHandle) ->
+    Base = maps:without([status], Data#{from_handle => FromHandle, to_handle => ToHandle}),
+    im_ws_hub:notify_handle(
+        FromHandle,
+        <<"request_updated">>,
+        Base#{handle => ToHandle}
+    ),
+    im_ws_hub:notify_handle(
+        ToHandle,
+        <<"request_updated">>,
+        Base#{handle => FromHandle}
+    ).
 
 request_handles(RequestId) ->
     case mnesia:dirty_read(contact_request, RequestId) of

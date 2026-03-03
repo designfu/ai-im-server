@@ -219,15 +219,31 @@ now_ms() ->
 maybe_notify_message(_FromHandle, _ToHandle, {error, _}) ->
     ok;
 maybe_notify_message(FromHandle, ToHandle, {ok, Message}) ->
-    Payload = Message#{from_handle => FromHandle, to_handle => ToHandle},
+    Payload = #{
+        message_id => maps:get(message_id, Message),
+        conversation_key => maps:get(conversation_key, Message),
+        handle => FromHandle,
+        from_handle => FromHandle,
+        to_handle => ToHandle
+    },
     im_ws_hub:notify_handle(ToHandle, <<"message_new">>, Payload);
 maybe_notify_message(_FromHandle, _ToHandle, _) ->
     ok.
 
 maybe_notify_conversation_status(ConversationKey, {ok, Conversation}) ->
     {HandleA, HandleB} = handles_from_key(ConversationKey),
-    Payload = Conversation#{conversation_key => ConversationKey},
-    im_ws_hub:notify_handles([HandleA, HandleB], <<"conversation_status_updated">>, Payload);
+    _ = Conversation,
+    Base = #{conversation_key => ConversationKey},
+    im_ws_hub:notify_handle(
+        HandleA,
+        <<"conversation_status_updated">>,
+        Base#{handle => HandleB}
+    ),
+    im_ws_hub:notify_handle(
+        HandleB,
+        <<"conversation_status_updated">>,
+        Base#{handle => HandleA}
+    );
 maybe_notify_conversation_status(_ConversationKey, _) ->
     ok.
 

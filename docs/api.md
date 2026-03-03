@@ -2,6 +2,24 @@
 
 Base path: `/api/v1`
 
+### Current Routes And Methods
+- `GET /health`
+- `POST /api/v1/users/register`
+- `PATCH /api/v1/users/:handle/profile`
+- `GET /api/v1/users/by-handle/:handle`
+- `GET /api/v1/users/search`
+- `POST /api/v1/blocks`
+- `DELETE /api/v1/blocks`
+- `POST /api/v1/requests`
+- `GET /api/v1/requests`
+- `POST /api/v1/requests/:request_id/respond`
+- `POST /api/v1/messages`
+- `GET /api/v1/conversations`
+- `GET /api/v1/conversations/:handle_a/:handle_b/download`
+- `POST /api/v1/conversations/:handle_a/:handle_b/read`
+
+Any other method on these routes returns `405 invalid_method`.
+
 ### Register User
 `POST /users/register`
 
@@ -109,7 +127,35 @@ Errors:
 - `403 blocked`
 
 ### List Contact Requests
-`GET /requests?handle=alice&direction=incoming|outgoing&status=pending|accepted|rejected|canceled`
+`GET /requests?handle=alice`
+
+Returns all requests involving the handle (incoming and outgoing, all statuses).
+Request objects include `from_handle` and `to_handle` (not user IDs).
+
+Success `200`:
+```json
+[
+  {
+    "request_id": 10,
+    "from_handle": "alice",
+    "to_handle": "bob",
+    "status": "pending",
+    "created_at": 1770000000100,
+    "updated_at": 1770000000100
+  },
+  {
+    "request_id": 11,
+    "from_handle": "charlie",
+    "to_handle": "alice",
+    "status": "accepted",
+    "created_at": 1770000000200,
+    "updated_at": 1770000000300
+  }
+]
+```
+
+Errors:
+- `404 user_not_found`
 
 ### Respond to Request
 `POST /requests/:request_id/respond`
@@ -229,3 +275,66 @@ Supported pushed event `type` values:
 - `request_updated`
 - `message_new`
 - `conversation_status_updated`
+
+`payload.handle` semantics:
+- `request_received`: request initiator handle
+- `request_updated`: the other participant handle
+- `message_new`: conversation partner (sender) handle
+- `conversation_status_updated`: conversation partner handle
+
+Notification payloads are intentionally minimal. Use HTTP API reads to fetch full
+details (message body/timestamps, request status, conversation read/delivered timestamps).
+
+Example payloads:
+
+`request_received`
+```json
+{
+  "type": "request_received",
+  "payload": {
+    "request_id": 10,
+    "handle": "alice",
+    "from_handle": "alice",
+    "to_handle": "bob"
+  }
+}
+```
+
+`request_updated`
+```json
+{
+  "type": "request_updated",
+  "payload": {
+    "request_id": 10,
+    "conversation_key": ["alice", "bob"],
+    "handle": "alice",
+    "from_handle": "alice",
+    "to_handle": "bob"
+  }
+}
+```
+
+`message_new`
+```json
+{
+  "type": "message_new",
+  "payload": {
+    "message_id": 901,
+    "conversation_key": ["alice", "bob"],
+    "handle": "alice",
+    "from_handle": "alice",
+    "to_handle": "bob"
+  }
+}
+```
+
+`conversation_status_updated`
+```json
+{
+  "type": "conversation_status_updated",
+  "payload": {
+    "conversation_key": ["alice", "bob"],
+    "handle": "alice"
+  }
+}
+```

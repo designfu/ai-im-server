@@ -59,11 +59,9 @@ handle(requests, <<"POST">>, Req0) ->
 handle(requests, <<"GET">>, Req0) ->
     Query = parse_qs_map(Req0),
     Handle = maps:get(<<"handle">>, Query, undefined),
-    Direction = parse_direction(maps:get(<<"direction">>, Query, <<"both">>)),
-    Status = parse_status(maps:get(<<"status">>, Query, <<"any">>)),
     Result = case Handle of
         undefined -> {error, missing_fields};
-        _ -> im_requests:list_for_user(Handle, Direction, Status)
+        _ -> normalize_request_result(im_requests:list_for_user(Handle))
     end,
     respond_result(Req0, Result, 200);
 handle(requests_respond, <<"POST">>, Req0) ->
@@ -72,7 +70,7 @@ handle(requests_respond, <<"POST">>, Req0) ->
     with_json_body(Req0, fun(Body, Req) ->
         Actor = body_get(Body, <<"actor_handle">>, undefined),
         Action = parse_action(body_get(Body, <<"action">>, undefined)),
-        respond_result(Req, im_requests:respond(RequestId, Actor, Action), 200)
+        respond_result(Req, normalize_request_result(im_requests:respond(RequestId, Actor, Action)), 200)
     end);
 handle(messages_send, <<"POST">>, Req0) ->
     with_json_body(Req0, fun(Body, Req) ->
@@ -206,18 +204,6 @@ parse_int(_, Default) ->
 parse_optional_int(undefined) -> undefined;
 parse_optional_int(Bin) -> parse_int(Bin, undefined).
 
-parse_direction(<<"incoming">>) -> incoming;
-parse_direction(<<"outgoing">>) -> outgoing;
-parse_direction(<<"both">>) -> both;
-parse_direction(_) -> both.
-
-parse_status(<<"pending">>) -> pending;
-parse_status(<<"accepted">>) -> accepted;
-parse_status(<<"rejected">>) -> rejected;
-parse_status(<<"canceled">>) -> canceled;
-parse_status(<<"any">>) -> any;
-parse_status(_) -> any.
-
 parse_action(<<"accept">>) -> accept;
 parse_action(<<"reject">>) -> reject;
 parse_action(<<"cancel">>) -> cancel;
@@ -285,4 +271,34 @@ body_get(Body, KeyBin, Default) when is_map(Body) ->
                         error -> Default
                     end
             end
+    end.
+
+normalize_request_result({ok, Requests}) when is_list(Requests) ->
+    {ok, [request_public_map(R) || R <- Requests]};
+normalize_request_result({ok, Request}) when is_map(Request) ->
+    {ok, request_public_map(Request)};
+normalize_request_result(Other) ->
+    Other.
+
+request_public_map(Request) ->
+    FromUserId = maps:get(from_user_id, Request, undefined),
+    ToUserId = maps:get(to_user_id, Request, undefined),
+    FromHandle = user_handle(FromUserId),
+    ToHandle = user_handle(ToUserId),
+    Base = maps:without([from_user_id, to_user_id], Request),
+    WithFrom = case FromHandle of
+        undefined -> Base;
+        _ -> Base#{from_handle => FromHandle}
+    end,
+    case ToHandle of
+        undefined -> WithFrom;
+        _ -> WithFrom#{to_handle => ToHandle}
+    end.
+
+user_handle(undefined) ->
+    undefined;
+user_handle(UserId) ->
+    case im_users:get_by_id(UserId) of
+        {ok, #{handle := Handle}} -> Handle;
+        _ -> undefined
     end.
